@@ -137,15 +137,6 @@ fun DayScreen(
             vm = vm,
             onOpenHistory = onOpenHistory,
             modifier = Modifier.weight(1f),
-            emptyContent = if (ui.loading) null else {
-                {
-                    Text(
-                        "Este día está vacío. Elige una plantilla arriba o añade el primer ejercicio.",
-                        color = Gym.Muted,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-                    )
-                }
-            },
         )
     }
 

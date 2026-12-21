@@ -73,17 +73,7 @@ fun TemplatesScreen(vm: TemplatesViewModel, onOpen: (Long) -> Unit, onUse: (Long
             Text("Días enteros listos para usar", color = Gym.Muted)
         }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            val list = templates
-            if (list != null && list.isEmpty()) {
-                item {
-                    Text(
-                        "Todavía no tienes plantillas. Crea una con el botón de abajo o guarda un día desde la pantalla Hoy.",
-                        color = Gym.Muted,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-            }
-            items(list.orEmpty(), key = { it.id }) { t ->
+            items(templates.orEmpty(), key = { it.id }) { t ->
                 TemplateRow(t, onOpen = { onOpen(t.id) }, onUse = { onUse(t.id) })
             }
         }

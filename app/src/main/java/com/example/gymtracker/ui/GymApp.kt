@@ -1,12 +1,24 @@
 package com.example.gymtracker.ui
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -34,15 +46,16 @@ import java.time.LocalDate
 
 /** Rutas de navegación. -1 significa "hoy" / "ninguna". */
 private object Routes {
-    const val DAY = "day?date={date}&apply={apply}"
+    /** open = el día se ha abierto desde el calendario (entra desde abajo, no de lado). */
+    const val DAY = "day?date={date}&apply={apply}&open={open}"
     const val CALENDAR = "calendar?date={date}"
     const val TEMPLATES = "templates"
     const val TEMPLATE = "template/{id}?focus={focus}"
     const val PROGRESS = "progress"
     const val HISTORY = "history?name={name}"
 
-    fun day(date: LocalDate = LocalDate.now(), apply: Long? = null) =
-        "day?date=${date.toEpochDay()}" + (apply?.let { "&apply=$it" } ?: "")
+    fun day(date: LocalDate = LocalDate.now(), apply: Long? = null, open: Boolean = false) =
+        "day?date=${date.toEpochDay()}" + (apply?.let { "&apply=$it" } ?: "") + (if (open) "&open=true" else "")
 
     fun calendar(date: LocalDate = LocalDate.now()) = "calendar?date=${date.toEpochDay()}"
     fun template(id: Long, focusName: Boolean = false) = "template/$id?focus=$focusName"
@@ -64,6 +77,62 @@ private fun NavHostController.goToTab(route: String) {
 }
 
 private fun epochArg(value: Long): LocalDate = if (value == -1L) LocalDate.now() else LocalDate.ofEpochDay(value)
+
+private fun NavBackStackEntry.route(): String = destination.route.orEmpty()
+
+private fun NavBackStackEntry.isOpenedDay(): Boolean =
+    route().startsWith("day") && arguments?.getBoolean("open") == true
+
+/** Posición de la pestaña en la barra de abajo, para saber hacia qué lado deslizar. Null: pantalla que va encima. */
+private fun NavBackStackEntry.tabIndex(): Int? = when {
+    route().startsWith("calendar") -> 0
+    route().startsWith("day") -> 1
+    route() == Routes.TEMPLATES -> 2
+    route() == Routes.PROGRESS -> 3
+    else -> null
+}
+
+/** Cuánto "encima" está una pantalla: lo que se abre encima entra por abajo y al salir baja. */
+private fun NavBackStackEntry.depth(): Int = when {
+    route() == Routes.HISTORY -> 3
+    route() == Routes.TEMPLATE -> 2
+    isOpenedDay() -> 1
+    else -> 0
+}
+
+private sealed interface Slide {
+    /** Entre pestañas; forward = hacia una pestaña más a la derecha. */
+    data class Horizontal(val forward: Boolean) : Slide
+    /** Al abrir o cerrar algo encima; deeper = se abre. */
+    data class Vertical(val deeper: Boolean) : Slide
+}
+
+private fun slideBetween(from: NavBackStackEntry, to: NavBackStackEntry): Slide? {
+    val a = from.tabIndex()
+    val b = to.tabIndex()
+    val calendarAndOpenedDay = (a == 0 && to.isOpenedDay()) || (b == 0 && from.isOpenedDay())
+    return when {
+        a != null && b != null && !calendarAndOpenedDay -> if (a == b) null else Slide.Horizontal(forward = b > a)
+        from.depth() != to.depth() -> Slide.Vertical(deeper = to.depth() > from.depth())
+        else -> null
+    }
+}
+
+private val slideSpec = tween<IntOffset>(durationMillis = 320, easing = FastOutSlowInEasing)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterSlide(): EnterTransition =
+    when (val s = slideBetween(initialState, targetState)) {
+        is Slide.Horizontal -> slideInHorizontally(slideSpec) { if (s.forward) it else -it }
+        is Slide.Vertical -> slideInVertically(slideSpec) { if (s.deeper) it else -it }
+        null -> EnterTransition.None
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitSlide(): ExitTransition =
+    when (val s = slideBetween(initialState, targetState)) {
+        is Slide.Horizontal -> slideOutHorizontally(slideSpec) { if (s.forward) -it else it }
+        is Slide.Vertical -> slideOutVertically(slideSpec) { if (s.deeper) -it else it }
+        null -> ExitTransition.None
+    }
 
 @Composable
 fun GymApp(repo: GymRepository) {
@@ -95,20 +164,30 @@ fun GymApp(repo: GymRepository) {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Routes.CALENDAR, modifier = Modifier.padding(padding)) {
+        NavHost(
+            nav,
+            startDestination = Routes.CALENDAR,
+            // Que lo que entra o sale deslizando no se dibuje sobre la barra de estado ni la de pestañas.
+            modifier = Modifier.padding(padding).clipToBounds(),
+            enterTransition = { enterSlide() },
+            exitTransition = { exitSlide() },
+            popEnterTransition = { enterSlide() },
+            popExitTransition = { exitSlide() },
+        ) {
             composable(
                 Routes.CALENDAR,
                 arguments = listOf(navArgument("date") { type = NavType.LongType; defaultValue = -1L }),
             ) { backStackEntry ->
                 val date = epochArg(backStackEntry.arguments?.getLong("date") ?: -1L)
                 val vm = viewModel { CalendarViewModel(repo, date) }
-                CalendarScreen(vm, onOpenDay = { nav.goToTab(Routes.day(it)) })
+                CalendarScreen(vm, onOpenDay = { nav.goToTab(Routes.day(it, open = true)) })
             }
             composable(
                 Routes.DAY,
                 arguments = listOf(
                     navArgument("date") { type = NavType.LongType; defaultValue = -1L },
                     navArgument("apply") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("open") { type = NavType.BoolType; defaultValue = false },
                 ),
             ) { backStackEntry ->
                 val args = backStackEntry.arguments

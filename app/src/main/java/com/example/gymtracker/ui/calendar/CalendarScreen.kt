@@ -187,9 +187,10 @@ private fun SelectedDayPanel(ui: CalendarUi, onOpenDay: (LocalDate) -> Unit) {
         }
         Text(
             sheet?.exercises
+                ?.takeIf { it.isNotEmpty() }
                 ?.mapIndexed { i, e -> if (i == 0) e.name else e.name.replaceFirstChar { it.lowercase(Spanish) } }
                 ?.joinToString(", ")
-                ?: "No hay ejercicios. Abre el día si quieres añadir alguno.",
+                ?: "No hay ejercicios.",
             modifier = Modifier.heightIn(min = 44.dp),
             maxLines = 3,
         )
