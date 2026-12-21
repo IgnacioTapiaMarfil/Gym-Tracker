@@ -22,19 +22,25 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,14 +125,27 @@ private fun TemplateRow(template: Sheet, onOpen: () -> Unit, onUse: () -> Unit) 
     }
 }
 
-/** Editor de una plantilla: nombre, color y la misma tabla de ejercicios que un día. */
+/**
+ * Editor de una plantilla: nombre, color y la misma tabla de ejercicios que un día.
+ * Con [focusName] (recién guardada desde un día) el nombre sale seleccionado y con el teclado abierto.
+ */
 @Composable
-fun TemplateEditorScreen(vm: TemplateEditorViewModel, onBack: () -> Unit) {
+fun TemplateEditorScreen(vm: TemplateEditorViewModel, focusName: Boolean, onBack: () -> Unit) {
     val sheet by vm.sheet.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
     val s = sheet ?: return
-    var name by rememberSaveable(s.id) { mutableStateOf(s.name) }
+    var name by rememberSaveable(s.id, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(s.name, if (focusName) TextRange(0, s.name.length) else TextRange(s.name.length)))
+    }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val nameFocus = remember { FocusRequester() }
+    var focusDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (focusName && !focusDone) {
+            focusDone = true
+            nameFocus.requestFocus()
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -140,17 +159,21 @@ fun TemplateEditorScreen(vm: TemplateEditorViewModel, onBack: () -> Unit) {
         ) {
             BasicTextField(
                 value = name,
-                onValueChange = { name = it; vm.rename(it) },
+                onValueChange = {
+                    if (it.text != name.text) vm.rename(it.text)
+                    name = it
+                },
                 textStyle = GymText.Display.copy(color = Gym.Text),
                 cursorBrush = SolidColor(Gym.Text),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(nameFocus)
                     .semantics { contentDescription = "Nombre de la plantilla" },
                 decorationBox = { inner ->
                     Box {
-                        if (name.isEmpty()) Text("Nombre de la plantilla", style = GymText.Display, color = Gym.Faint)
+                        if (name.text.isEmpty()) Text("Nombre de la plantilla", style = GymText.Display, color = Gym.Faint)
                         inner()
                     }
                 },
@@ -182,22 +205,27 @@ fun TemplateEditorScreen(vm: TemplateEditorViewModel, onBack: () -> Unit) {
     }
 }
 
+/** Selector de color: dos filas de seis. */
 @Composable
 private fun ColorPicker(selected: Long, onPick: (Long) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SheetColors.all.forEachIndexed { i, color ->
-            val isSelected = color == selected
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(3.dp, if (isSelected) Gym.Text else Color.Transparent, RoundedCornerShape(10.dp))
-                    .selectable(selected = isSelected, role = Role.RadioButton) { onPick(color) }
-                    .semantics { contentDescription = "Color ${SheetColors.names[i]}" }
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(color)),
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SheetColors.all.withIndex().chunked(6).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (i, color) ->
+                    val isSelected = color == selected
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(3.dp, if (isSelected) Gym.Text else Color.Transparent, RoundedCornerShape(10.dp))
+                            .selectable(selected = isSelected, role = Role.RadioButton) { onPick(color) }
+                            .semantics { contentDescription = "Color ${SheetColors.names[i]}" }
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(color)),
+                    )
+                }
+            }
         }
     }
 }

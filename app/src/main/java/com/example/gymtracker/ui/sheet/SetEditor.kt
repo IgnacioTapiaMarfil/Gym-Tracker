@@ -63,7 +63,7 @@ private const val MAX_REPS = 999
 
 /**
  * Pantalla completa "Cambiar peso" del diseño. También edita las repeticiones
- * (pestañas Peso / Reps) para no tener dos pantallas casi iguales.
+ * (pestañas Repeticiones / Peso) para no tener dos pantallas casi iguales.
  */
 @Composable
 fun SetEditorDialog(
@@ -144,7 +144,7 @@ fun SetEditorDialog(
                 }
 
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                    // Pestañas Peso / Reps
+                    // Pestañas: repeticiones a la izquierda y peso a la derecha, como en la tabla.
                     Row(
                         Modifier
                             .padding(top = 12.dp)
@@ -153,7 +153,7 @@ fun SetEditorDialog(
                             .background(Gym.Surface)
                             .padding(4.dp),
                     ) {
-                        listOf(EditField.WEIGHT to "Peso", EditField.REPS to "Repeticiones").forEach { (f, label) ->
+                        listOf(EditField.REPS to "Repeticiones", EditField.WEIGHT to "Peso").forEach { (f, label) ->
                             val selected = field == f
                             Box(
                                 Modifier

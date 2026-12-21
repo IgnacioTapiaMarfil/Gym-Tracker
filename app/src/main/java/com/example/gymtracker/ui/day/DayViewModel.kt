@@ -75,9 +75,10 @@ class DayViewModel(
         _pendingTemplate.value = null
     }
 
-    fun saveAsTemplate(name: String, onSaved: () -> Unit) {
+    /** Guarda el día como plantilla y devuelve el id de la nueva para abrir su editor. */
+    fun saveAsTemplate(onSaved: (Long) -> Unit) {
         viewModelScope.launch {
-            if (repo.saveDayAsTemplate(date.value, name) != null) onSaved()
+            repo.saveDayAsTemplate(date.value)?.let(onSaved)
         }
     }
 

@@ -40,6 +40,9 @@ interface GymDao {
     @Query("SELECT COUNT(*) FROM sheets WHERE kind = 1")
     suspend fun templateCount(): Int
 
+    @Query("SELECT name FROM sheets WHERE kind = 1")
+    suspend fun templateNames(): List<String>
+
     @Query("SELECT COUNT(*) FROM exercises WHERE sheetId = :sheetId")
     suspend fun exerciseCount(sheetId: Long): Int
 
@@ -102,6 +105,9 @@ interface GymDao {
 
     @Query("UPDATE sets SET reps = :reps, weight = :weight WHERE id = :id")
     suspend fun updateSetValues(id: Long, reps: Int, weight: Double)
+
+    @Query("UPDATE sets SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
 
     @Query("UPDATE sets SET reps = :reps WHERE exerciseId = :exerciseId")
     suspend fun setAllReps(exerciseId: Long, reps: Int)

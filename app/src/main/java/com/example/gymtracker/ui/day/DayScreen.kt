@@ -1,6 +1,5 @@
 package com.example.gymtracker.ui.day
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,12 +22,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,15 +45,16 @@ import com.example.gymtracker.ui.theme.Gym
 import com.example.gymtracker.ui.theme.GymText
 import java.time.LocalDate
 
-/** "Hoy: la hoja del día". */
+/**
+ * "Hoy: la hoja del día".
+ * [onTemplateSaved] recibe el id de la plantilla creada con "Guardar día como plantilla".
+ */
 @Composable
-fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit) {
+fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit, onTemplateSaved: (Long) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
     val pending by vm.pendingTemplate.collectAsStateWithLifecycle()
-    var savingAsTemplate by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
 
     val sheet = ui.sheet
     val exercises = sheet?.exercises.orEmpty()
@@ -115,7 +112,7 @@ fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit) {
                     templates = templates,
                     canSaveDay = exercises.isNotEmpty(),
                     onPick = vm::chooseTemplate,
-                    onSaveDay = { savingAsTemplate = true },
+                    onSaveDay = { vm.saveAsTemplate(onTemplateSaved) },
                 )
             }
         }
@@ -152,19 +149,6 @@ fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit) {
                     TextButton(onClick = { vm.confirmTemplate(replace = false) }) { Text("Añadir") }
                 }
             },
-        )
-    }
-
-    if (savingAsTemplate && sheet != null) {
-        SaveTemplateDialog(
-            initialName = sheet.name,
-            onSave = { name ->
-                savingAsTemplate = false
-                vm.saveAsTemplate(name) {
-                    Toast.makeText(context, "Plantilla «$name» guardada", Toast.LENGTH_SHORT).show()
-                }
-            },
-            onDismiss = { savingAsTemplate = false },
         )
     }
 }
@@ -204,31 +188,10 @@ private fun TemplateMenu(
             }
             HorizontalDivider(color = Gym.Line)
             DropdownMenuItem(
-                text = { Text("Guardar este día como plantilla") },
+                text = { Text("Guardar día como plantilla") },
                 enabled = canSaveDay,
                 onClick = { open = false; onSaveDay() },
             )
         }
     }
-}
-
-@Composable
-private fun SaveTemplateDialog(initialName: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Gym.Surface,
-        title = { Text("Guardar como plantilla") },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Nombre de la plantilla") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = { TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
 }

@@ -121,4 +121,8 @@ abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewMod
         _editing.value = null
         viewModelScope.launch { repo.deleteSet(setId) }
     }
+
+    fun duplicateSet(exerciseId: Long, setId: Long) {
+        viewModelScope.launch { repo.duplicateSet(exerciseId, setId) }
+    }
 }

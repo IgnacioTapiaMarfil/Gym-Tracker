@@ -118,9 +118,10 @@ fun ColorBar(color: Long, modifier: Modifier = Modifier, width: Dp = 10.dp, heig
     )
 }
 
+/** Pestañas de la barra inferior, en el orden en que se muestran. El calendario es la de inicio. */
 enum class Tab(val label: String, val icon: ImageVector) {
-    TODAY("Hoy", GymIcons.Today),
     CALENDAR("Calendario", GymIcons.Calendar),
+    TODAY("Hoy", GymIcons.Today),
     TEMPLATES("Plantillas", GymIcons.Templates),
 }
 

@@ -43,17 +43,30 @@ object Gear {
     }
 }
 
-/** Colores de los días tipo, los mismos del diseño. */
+/**
+ * Colores de los días tipo. Los seis primeros son los del diseño; el resto, con el mismo brillo,
+ * para que se lean igual sobre el fondo oscuro. Los valores guardados no cambian si se reordena.
+ */
 object SheetColors {
     const val RED = 0xFFFF6B61
-    const val BLUE = 0xFF5AA5FF
+    const val ORANGE = 0xFFFF9A3D
     const val YELLOW = 0xFFFFC629
+    const val LIME = 0xFFA6D84A
     const val GREEN = 0xFF4CC38A
+    const val TEAL = 0xFF36C5D1
+    const val BLUE = 0xFF5AA5FF
     const val PURPLE = 0xFFB18CFF
+    const val PINK = 0xFFFF7EB6
+    const val BROWN = 0xFFC4946C
     const val GREY = 0xFFA9B6CC
+    const val WHITE = 0xFFEEF2F8
 
-    val all = listOf(RED, BLUE, YELLOW, GREEN, PURPLE, GREY)
-    val names = listOf("Rojo", "Azul", "Amarillo", "Verde", "Morado", "Gris")
+    /** En el orden del selector: dos filas de seis. */
+    val all = listOf(RED, ORANGE, YELLOW, LIME, GREEN, TEAL, BLUE, PURPLE, PINK, BROWN, GREY, WHITE)
+    val names = listOf(
+        "Rojo", "Naranja", "Amarillo", "Lima", "Verde", "Turquesa",
+        "Azul", "Morado", "Rosa", "Marrón", "Gris", "Blanco",
+    )
 }
 
 fun SheetWithExercises.toModel(): Sheet = Sheet(

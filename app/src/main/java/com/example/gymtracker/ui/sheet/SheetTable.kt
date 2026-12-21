@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +47,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +62,6 @@ import com.example.gymtracker.data.Gear
 import com.example.gymtracker.data.WorkSet
 import com.example.gymtracker.ui.components.CheckSquare
 import com.example.gymtracker.ui.components.GymIcons
-import com.example.gymtracker.ui.components.IconBtn
 import com.example.gymtracker.ui.components.PlatesMini
 import com.example.gymtracker.ui.formatKg
 import com.example.gymtracker.ui.rangeText
@@ -69,6 +73,10 @@ private val ColCheck = 44.dp
 private val ColSeries = 42.dp
 private val ColReps = 56.dp
 private val ColKg = 68.dp
+// Última columna: el botón ⋮ de cada ejercicio y de cada serie.
+private val ColMenu = 40.dp
+private val RowStart = 16.dp
+private val RowEnd = 4.dp
 
 /** Cabecera: Ejercicio | Series | Reps | Peso (kg). */
 @Composable
@@ -77,7 +85,7 @@ fun TableHeader(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .background(Gym.Surface)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(start = RowStart, end = RowEnd, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val style = GymText.Label
@@ -86,6 +94,28 @@ fun TableHeader(modifier: Modifier = Modifier) {
         Text("Series", Modifier.width(ColSeries), color = Gym.Muted, style = style, textAlign = TextAlign.End, maxLines = 1)
         Text("Reps", Modifier.width(ColReps), color = Gym.Muted, style = style, textAlign = TextAlign.End, maxLines = 1)
         Text("Peso (kg)", Modifier.width(ColKg), color = Gym.Muted, style = style, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(ColMenu))
+    }
+}
+
+/** Botón ⋮ de la última columna con su desplegable. [content] recibe cómo cerrarlo. */
+@Composable
+private fun RowMenu(label: String, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.width(ColMenu), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(ColMenu, 44.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClickLabel = label, role = Role.Button) { open = true }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(GymIcons.More, contentDescription = null, tint = Gym.Muted, modifier = Modifier.size(22.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Gym.Line) {
+            content { open = false }
+        }
     }
 }
 
@@ -133,6 +163,8 @@ fun ExerciseItem(
     onToggleDone: () -> Unit,
     onToggleSet: (WorkSet) -> Unit,
     onEditSet: (Int, EditField) -> Unit,
+    onDuplicateSet: (WorkSet) -> Unit,
+    onDeleteSet: (WorkSet) -> Unit,
     onAddSet: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -149,7 +181,7 @@ fun ExerciseItem(
                 .fillMaxWidth()
                 .height(60.dp)
                 .clickable(onClickLabel = if (expanded) "Plegar" else "Desplegar", onClick = onToggleExpanded)
-                .padding(horizontal = 16.dp),
+                .padding(start = RowStart, end = RowEnd),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(ColCheck), contentAlignment = Alignment.CenterStart) {
@@ -160,12 +192,15 @@ fun ExerciseItem(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
+                // Se encoge un poco si el nombre es largo ("Peso muerto rumano").
+                BasicText(
                     exercise.name,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
+                    style = LocalTextStyle.current.merge(
+                        TextStyle(color = Gym.Text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 17.sp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(exercise.gear, color = Gym.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1)
@@ -178,10 +213,17 @@ fun ExerciseItem(
             NumberText("${sets.size}", Modifier.width(ColSeries).padding(start = 6.dp))
             NumberText(rangeText(sets.map { it.reps }) { it.toString() }, Modifier.width(ColReps).padding(start = 8.dp))
             NumberText(rangeText(sets.map { it.weight }, ::formatKg), Modifier.width(ColKg).padding(start = 8.dp))
+            RowMenu("Opciones de ${exercise.name}") { close ->
+                DropdownMenuItem(text = { Text("Editar ejercicio") }, onClick = { close(); onEdit() })
+                DropdownMenuItem(
+                    text = { Text("Eliminar ejercicio", color = Gym.Danger) },
+                    onClick = { close(); onDelete() },
+                )
+            }
         }
 
         if (expanded) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) {
+            Column(Modifier.padding(start = RowStart, end = RowEnd, bottom = 4.dp)) {
                 sets.forEachIndexed { i, set ->
                     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(ColCheck), contentAlignment = Alignment.CenterStart) {
@@ -202,6 +244,13 @@ fun ExerciseItem(
                         EditableNumber(formatKg(set.weight), "Cambiar peso de la serie ${i + 1}", ColKg) {
                             onEditSet(i, EditField.WEIGHT)
                         }
+                        RowMenu("Opciones de la serie ${i + 1}") { close ->
+                            DropdownMenuItem(text = { Text("Duplicar serie") }, onClick = { close(); onDuplicateSet(set) })
+                            DropdownMenuItem(
+                                text = { Text("Eliminar serie", color = Gym.Danger) },
+                                onClick = { close(); onDeleteSet(set) },
+                            )
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,27 +267,10 @@ fun ExerciseItem(
                         Icon(GymIcons.Plus, contentDescription = null, tint = Gym.Text, modifier = Modifier.size(18.dp))
                         Text("Añadir serie", fontWeight = FontWeight.SemiBold)
                     }
-                    Spacer(Modifier.weight(1f))
-                    ExerciseMenu(onEdit = onEdit, onDelete = onDelete)
                 }
             }
         }
         HorizontalDivider(color = Gym.Line)
-    }
-}
-
-@Composable
-private fun ExerciseMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconBtn(GymIcons.More, "Más opciones del ejercicio", { open = true }, tint = Gym.Muted)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Gym.Line) {
-            DropdownMenuItem(text = { Text("Editar ejercicio") }, onClick = { open = false; onEdit() })
-            DropdownMenuItem(
-                text = { Text("Eliminar ejercicio", color = Gym.Danger) },
-                onClick = { open = false; onDelete() },
-            )
-        }
     }
 }
 
@@ -369,6 +401,8 @@ fun SheetExerciseList(
                 onToggleDone = { vm.toggleExercise(ex) },
                 onToggleSet = { vm.toggleSet(it) },
                 onEditSet = { i, field -> vm.startEdit(ex, i, field) },
+                onDuplicateSet = { vm.duplicateSet(ex.id, it.id) },
+                onDeleteSet = { vm.deleteSet(it.id) },
                 onAddSet = { vm.addSet(ex.id) },
                 onEdit = { dialog = ExerciseDialogState.Edit(ex) },
                 onDelete = { toDelete = ex },

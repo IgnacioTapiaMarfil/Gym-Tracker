@@ -75,11 +75,20 @@ class GymRepository(private val db: GymDatabase) {
         }
     }
 
-    /** Crea una plantilla nueva con los ejercicios del día. Devuelve su id, o null si el día no existe. */
-    suspend fun saveDayAsTemplate(date: LocalDate, name: String): Long? = db.withTransaction {
+    /**
+     * Crea una plantilla nueva con los ejercicios del día, con el nombre y el color del día.
+     * Si ya hay una plantilla con ese nombre añade "(copia)" para distinguirlas.
+     * Devuelve su id, o null si el día no existe.
+     */
+    suspend fun saveDayAsTemplate(date: LocalDate): Long? = db.withTransaction {
         val day = dao.getDaySheet(date.toEpochDay())?.let { dao.getSheet(it.id) } ?: return@withTransaction null
+        val taken = dao.templateNames().map { it.trim().lowercase() }.toSet()
+        val base = day.sheet.name.trim().ifEmpty { "Nueva plantilla" }
+        val name = generateSequence(1) { it + 1 }
+            .map { n -> if (n == 1) base else if (n == 2) "$base (copia)" else "$base (copia $n)" }
+            .first { it.lowercase() !in taken }
         val id = dao.insertSheet(
-            SheetEntity(kind = SheetKind.TEMPLATE, date = null, name = name.trim(), colorArgb = day.sheet.colorArgb),
+            SheetEntity(kind = SheetKind.TEMPLATE, date = null, name = name, colorArgb = day.sheet.colorArgb),
         )
         copyExercises(day, id)
         id
@@ -155,6 +164,24 @@ class GymRepository(private val db: GymDatabase) {
                     reps = last?.reps ?: 10,
                     weight = last?.weight ?: 0.0,
                 ),
+            )
+        }
+    }
+
+    /** Inserta una copia de la serie justo detrás de ella, con las mismas reps y peso y sin marcar. */
+    suspend fun duplicateSet(exerciseId: Long, setId: Long) {
+        db.withTransaction {
+            val sets = dao.setsOf(exerciseId)
+            val index = sets.indexOfFirst { it.id == setId }
+            if (index < 0) return@withTransaction
+            val source = sets[index]
+            // Renumera las series para dejar libre la posición siguiente a la original.
+            sets.forEachIndexed { i, s ->
+                val position = if (i <= index) i else i + 1
+                if (s.position != position) dao.setPosition(s.id, position)
+            }
+            dao.insertSet(
+                SetEntity(exerciseId = exerciseId, position = index + 1, reps = source.reps, weight = source.weight),
             )
         }
     }
