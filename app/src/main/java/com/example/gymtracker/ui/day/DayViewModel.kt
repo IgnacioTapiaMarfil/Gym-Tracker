@@ -1,0 +1,88 @@
+package com.example.gymtracker.ui.day
+
+import androidx.lifecycle.viewModelScope
+import com.example.gymtracker.data.Exercise
+import com.example.gymtracker.data.GymRepository
+import com.example.gymtracker.data.Sheet
+import com.example.gymtracker.data.WorkSet
+import com.example.gymtracker.ui.sheet.SheetEditorViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class DayUi(
+    val date: LocalDate,
+    val sheet: Sheet?,
+    val loading: Boolean,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DayViewModel(
+    repo: GymRepository,
+    initialDate: LocalDate,
+    templateToApply: Long?,
+) : SheetEditorViewModel(repo) {
+
+    private val date = MutableStateFlow(initialDate)
+
+    val ui: StateFlow<DayUi> = date
+        .flatMapLatest { d -> repo.observeDay(d).map { DayUi(d, it, loading = false) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayUi(initialDate, null, loading = true))
+
+    val templates: StateFlow<List<Sheet>> = repo.observeTemplates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Plantilla elegida para un día que ya tiene ejercicios: hay que preguntar qué hacer. */
+    private val _pendingTemplate = MutableStateFlow<Sheet?>(null)
+    val pendingTemplate: StateFlow<Sheet?> = _pendingTemplate.asStateFlow()
+
+    init {
+        // Viene de "Usar" en Plantillas.
+        if (templateToApply != null) {
+            viewModelScope.launch { repo.getSheet(templateToApply)?.let { chooseTemplate(it) } }
+        }
+    }
+
+    fun previousDay() = date.update { it.minusDays(1) }
+    fun nextDay() = date.update { it.plusDays(1) }
+
+    fun chooseTemplate(template: Sheet) {
+        viewModelScope.launch {
+            val day = repo.getDay(date.value)
+            if (day == null || day.exercises.isEmpty()) {
+                repo.applyTemplate(template.id, date.value, replace = true)
+            } else {
+                _pendingTemplate.value = template
+            }
+        }
+    }
+
+    fun confirmTemplate(replace: Boolean) {
+        val template = _pendingTemplate.value ?: return
+        _pendingTemplate.value = null
+        viewModelScope.launch { repo.applyTemplate(template.id, date.value, replace) }
+    }
+
+    fun cancelTemplate() {
+        _pendingTemplate.value = null
+    }
+
+    fun saveAsTemplate(name: String, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            if (repo.saveDayAsTemplate(date.value, name) != null) onSaved()
+        }
+    }
+
+    override suspend fun sheetIdForWrite(): Long = repo.ensureDaySheet(date.value)
+
+    override suspend fun lastTimeFor(exercise: Exercise, setIndex: Int): WorkSet? =
+        repo.lastTime(exercise.name, setIndex, before = date.value)
+}

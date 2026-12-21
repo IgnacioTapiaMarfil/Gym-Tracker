@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.GymTracker" parent="android:Theme.Material.NoActionBar">
+        <!-- Fondo azul marino del diseño, para que no haya destello blanco al abrir. -->
+        <item name="android:windowBackground">@color/gym_background</item>
+    </style>
+</resources>
