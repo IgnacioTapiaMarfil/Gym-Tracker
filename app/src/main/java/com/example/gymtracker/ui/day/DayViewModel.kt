@@ -3,6 +3,7 @@ package com.example.gymtracker.ui.day
 import androidx.lifecycle.viewModelScope
 import com.example.gymtracker.data.Exercise
 import com.example.gymtracker.data.GymRepository
+import com.example.gymtracker.data.PastNote
 import com.example.gymtracker.data.Sheet
 import com.example.gymtracker.data.WorkSet
 import com.example.gymtracker.ui.sheet.SheetEditorViewModel
@@ -11,8 +12,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,6 +42,15 @@ class DayViewModel(
 
     val templates: StateFlow<List<Sheet>> = repo.observeTemplates()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Se vuelve a buscar solo cuando cambia el día o sus ejercicios, no al marcar series. */
+    override val pastNotes: StateFlow<Map<Long, PastNote>> = ui
+        .map { u -> u.date to u.sheet?.exercises.orEmpty().map { it.id to it.name } }
+        .distinctUntilChanged()
+        .mapLatest { (d, exercises) ->
+            exercises.mapNotNull { (id, name) -> repo.lastNote(name, before = d)?.let { id to it } }.toMap()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Plantilla elegida para un día que ya tiene ejercicios: hay que preguntar qué hacer. */
     private val _pendingTemplate = MutableStateFlow<Sheet?>(null)

@@ -1,5 +1,6 @@
 package com.example.gymtracker.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -20,6 +21,10 @@ import com.example.gymtracker.ui.components.GymBottomBar
 import com.example.gymtracker.ui.components.Tab
 import com.example.gymtracker.ui.day.DayScreen
 import com.example.gymtracker.ui.day.DayViewModel
+import com.example.gymtracker.ui.history.HistoryScreen
+import com.example.gymtracker.ui.history.HistoryViewModel
+import com.example.gymtracker.ui.progress.ProgressScreen
+import com.example.gymtracker.ui.progress.ProgressViewModel
 import com.example.gymtracker.ui.templates.TemplateEditorScreen
 import com.example.gymtracker.ui.templates.TemplateEditorViewModel
 import com.example.gymtracker.ui.templates.TemplatesScreen
@@ -33,12 +38,15 @@ private object Routes {
     const val CALENDAR = "calendar?date={date}"
     const val TEMPLATES = "templates"
     const val TEMPLATE = "template/{id}?focus={focus}"
+    const val PROGRESS = "progress"
+    const val HISTORY = "history?name={name}"
 
     fun day(date: LocalDate = LocalDate.now(), apply: Long? = null) =
         "day?date=${date.toEpochDay()}" + (apply?.let { "&apply=$it" } ?: "")
 
     fun calendar(date: LocalDate = LocalDate.now()) = "calendar?date=${date.toEpochDay()}"
     fun template(id: Long, focusName: Boolean = false) = "template/$id?focus=$focusName"
+    fun history(exerciseName: String) = "history?name=${Uri.encode(exerciseName)}"
 }
 
 /** El calendario es la pantalla de inicio: ir a él limpia el historial y "atrás" sale de la app. */
@@ -48,7 +56,7 @@ private fun NavHostController.goToCalendar(date: LocalDate = LocalDate.now()) {
     }
 }
 
-/** Hoy y Plantillas se abren encima del calendario: "atrás" vuelve a él. */
+/** Hoy, Plantillas y Progreso se abren encima del calendario: "atrás" vuelve a él. */
 private fun NavHostController.goToTab(route: String) {
     navigate(route) {
         popUpTo(Routes.CALENDAR)
@@ -66,8 +74,10 @@ fun GymApp(repo: GymRepository) {
         route == null || route.startsWith("calendar") -> Tab.CALENDAR
         route.startsWith("day") -> Tab.TODAY
         route == Routes.TEMPLATES -> Tab.TEMPLATES
-        else -> null // el editor de plantillas va a pantalla completa
+        route == Routes.PROGRESS -> Tab.PROGRESS
+        else -> null // el editor de plantillas y el historial van a pantalla completa
     }
+    val openHistory: (String) -> Unit = { nav.navigate(Routes.history(it)) }
 
     Scaffold(
         containerColor = Gym.Background,
@@ -79,6 +89,7 @@ fun GymApp(repo: GymRepository) {
                         Tab.CALENDAR -> nav.goToCalendar()
                         Tab.TODAY -> nav.goToTab(Routes.day())
                         Tab.TEMPLATES -> nav.goToTab(Routes.TEMPLATES)
+                        Tab.PROGRESS -> nav.goToTab(Routes.PROGRESS)
                     }
                 }
             }
@@ -112,6 +123,7 @@ fun GymApp(repo: GymRepository) {
                         nav.goToTab(Routes.TEMPLATES)
                         nav.navigate(Routes.template(id, focusName = true))
                     },
+                    onOpenHistory = openHistory,
                 )
             }
             composable(Routes.TEMPLATES) {
@@ -133,7 +145,19 @@ fun GymApp(repo: GymRepository) {
                 val id = args?.getLong("id") ?: return@composable
                 val focusName = args.getBoolean("focus")
                 val vm = viewModel { TemplateEditorViewModel(repo, id) }
-                TemplateEditorScreen(vm, focusName = focusName, onBack = { nav.popBackStack() })
+                TemplateEditorScreen(vm, focusName = focusName, onBack = { nav.popBackStack() }, onOpenHistory = openHistory)
+            }
+            composable(Routes.PROGRESS) {
+                val vm = viewModel { ProgressViewModel(repo) }
+                ProgressScreen(vm, onOpenHistory = openHistory)
+            }
+            composable(
+                Routes.HISTORY,
+                arguments = listOf(navArgument("name") { type = NavType.StringType; defaultValue = "" }),
+            ) { backStackEntry ->
+                val name = backStackEntry.arguments?.getString("name").orEmpty()
+                val vm = viewModel { HistoryViewModel(repo, name) }
+                HistoryScreen(vm, onBack = { nav.popBackStack() })
             }
         }
     }

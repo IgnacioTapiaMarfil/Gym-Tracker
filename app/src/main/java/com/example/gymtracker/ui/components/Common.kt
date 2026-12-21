@@ -123,6 +123,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     CALENDAR("Calendario", GymIcons.Calendar),
     TODAY("Hoy", GymIcons.Today),
     TEMPLATES("Plantillas", GymIcons.Templates),
+    PROGRESS("Progreso", GymIcons.Progress),
 }
 
 @Composable

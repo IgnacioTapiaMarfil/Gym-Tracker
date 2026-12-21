@@ -19,18 +19,28 @@ class GymRepository(private val db: GymDatabase) {
             list.map { it.toModel() }.associateBy { it.date!! }
         }
 
+    /** Todos los días, del más antiguo al más reciente. */
+    fun observeAllDays(): Flow<List<Sheet>> =
+        dao.observeAllDays().map { list -> list.map { it.toModel() } }
+
     fun observeTemplates(): Flow<List<Sheet>> =
         dao.observeTemplates().map { list -> list.map { it.toModel() } }
 
     fun observeSheet(id: Long): Flow<Sheet?> =
         dao.observeSheet(id).map { it?.toModel() }
 
+    /** Ejercicios ya usados en días o plantillas, sin repetir nombres; el más reciente primero. */
+    fun observeExerciseSuggestions(): Flow<List<ExerciseSuggestion>> =
+        dao.observeExerciseNames().map { rows ->
+            rows.filter { it.name.isNotBlank() }
+                .distinctBy { exerciseKey(it.name) }
+                .map { ExerciseSuggestion(it.name.trim(), it.gear, it.kind) }
+        }
+
     suspend fun getSheet(id: Long): Sheet? = dao.getSheet(id)?.toModel()
 
     suspend fun getDay(date: LocalDate): Sheet? =
         dao.getDaySheet(date.toEpochDay())?.let { dao.getSheet(it.id)?.toModel() }
-
-    suspend fun templateCount(): Int = dao.templateCount()
 
     // --- Días ---
 
@@ -49,6 +59,7 @@ class GymRepository(private val db: GymDatabase) {
     /**
      * Copia los ejercicios de una plantilla en un día.
      * Con [replace] se borra antes lo que tuviera el día y el día toma el nombre y color de la plantilla.
+     * La nota de la plantilla pasa al día si el día no tenía ya una.
      */
     suspend fun applyTemplate(templateId: Long, date: LocalDate, replace: Boolean) {
         db.withTransaction {
@@ -62,11 +73,18 @@ class GymRepository(private val db: GymDatabase) {
                         date = epochDay,
                         name = template.sheet.name,
                         colorArgb = template.sheet.colorArgb,
+                        note = template.sheet.note,
                     ),
                 )
                 replace || dao.exerciseCount(existing.id) == 0 -> {
                     dao.deleteExercisesOf(existing.id)
-                    dao.updateSheet(existing.copy(name = template.sheet.name, colorArgb = template.sheet.colorArgb))
+                    dao.updateSheet(
+                        existing.copy(
+                            name = template.sheet.name,
+                            colorArgb = template.sheet.colorArgb,
+                            note = existing.note.ifBlank { template.sheet.note },
+                        ),
+                    )
                     existing.id
                 }
                 else -> existing.id
@@ -76,7 +94,8 @@ class GymRepository(private val db: GymDatabase) {
     }
 
     /**
-     * Crea una plantilla nueva con los ejercicios del día, con el nombre y el color del día.
+     * Crea una plantilla nueva con los ejercicios del día (y sus notas), con el nombre y el color del día.
+     * La nota del día no se copia: suele ser de ese día concreto.
      * Si ya hay una plantilla con ese nombre añade "(copia)" para distinguirlas.
      * Devuelve su id, o null si el día no existe.
      */
@@ -94,15 +113,16 @@ class GymRepository(private val db: GymDatabase) {
         id
     }
 
+    /** Copia ejercicios con sus series y notas, sin marcar nada como hecho. */
     private suspend fun copyExercises(from: SheetWithExercises, toSheetId: Long) {
         var position = dao.maxExercisePosition(toSheetId) + 1
         for (e in from.exercises.sortedWith(compareBy({ it.exercise.position }, { it.exercise.id }))) {
             val newId = dao.insertExercise(
-                ExerciseEntity(sheetId = toSheetId, position = position++, name = e.exercise.name, gear = e.exercise.gear),
+                e.exercise.copy(id = 0, sheetId = toSheetId, position = position++),
             )
             dao.insertSets(
                 e.sets.sortedWith(compareBy({ it.position }, { it.id })).mapIndexed { i, s ->
-                    SetEntity(exerciseId = newId, position = i, reps = s.reps, weight = s.weight)
+                    SetEntity(exerciseId = newId, position = i, reps = s.reps, weight = s.weight, minutes = s.minutes)
                 },
             )
         }
@@ -122,33 +142,54 @@ class GymRepository(private val db: GymDatabase) {
         )
     }
 
-    /** Para cargar las plantillas de ejemplo. Cada serie es (repeticiones, peso). */
-    suspend fun insertTemplate(name: String, color: Long, exercises: List<Triple<String, String, List<Pair<Int, Double>>>>) {
-        db.withTransaction {
-            val id = dao.insertSheet(SheetEntity(kind = SheetKind.TEMPLATE, date = null, name = name, colorArgb = color))
-            exercises.forEachIndexed { i, (exName, gear, sets) ->
-                val exId = dao.insertExercise(ExerciseEntity(sheetId = id, position = i, name = exName, gear = gear))
-                dao.insertSets(sets.mapIndexed { j, (reps, kg) -> SetEntity(exerciseId = exId, position = j, reps = reps, weight = kg) })
-            }
-        }
-    }
-
     suspend fun renameSheet(id: Long, name: String) = dao.renameSheet(id, name)
     suspend fun recolorSheet(id: Long, color: Long) = dao.recolorSheet(id, color)
+    suspend fun setSheetNote(id: Long, note: String) = dao.setSheetNote(id, note.trim())
     suspend fun deleteSheet(id: Long) = dao.deleteSheet(id)
 
     // --- Ejercicios ---
 
+    /** La serie con la que empieza un ejercicio nuevo: 10 reps con un peso típico, o los minutos de cardio. */
+    private fun firstSet(exerciseId: Long, gear: String, kind: Int): SetEntity =
+        if (kind == ExerciseKind.CARDIO) {
+            SetEntity(exerciseId = exerciseId, position = 0, reps = 0, weight = 0.0, minutes = DEFAULT_CARDIO_MINUTES)
+        } else {
+            SetEntity(exerciseId = exerciseId, position = 0, reps = 10, weight = Gear.defaultWeight(gear))
+        }
+
     /** Añade un ejercicio con una primera serie y devuelve su id. */
-    suspend fun addExercise(sheetId: Long, name: String, gear: String): Long = db.withTransaction {
+    suspend fun addExercise(sheetId: Long, name: String, gear: String, kind: Int): Long = db.withTransaction {
         val position = dao.maxExercisePosition(sheetId) + 1
-        val id = dao.insertExercise(ExerciseEntity(sheetId = sheetId, position = position, name = name.trim(), gear = gear))
-        dao.insertSet(SetEntity(exerciseId = id, position = 0, reps = 10, weight = Gear.defaultWeight(gear)))
+        val id = dao.insertExercise(
+            ExerciseEntity(sheetId = sheetId, position = position, name = name.trim(), gear = gearFor(gear, kind), kind = kind),
+        )
+        dao.insertSet(firstSet(id, gear, kind))
         id
     }
 
-    suspend fun editExercise(id: Long, name: String, gear: String) = dao.updateExerciseInfo(id, name.trim(), gear)
+    /** Cambia nombre, material y tipo. Si pasa de fuerza a cardio o al revés, sus series empiezan de nuevo. */
+    suspend fun editExercise(id: Long, name: String, gear: String, kind: Int) {
+        db.withTransaction {
+            val old = dao.getExercise(id) ?: return@withTransaction
+            dao.updateExerciseInfo(id, name.trim(), gearFor(gear, kind), kind)
+            if (old.kind != kind) {
+                dao.deleteSetsOf(id)
+                dao.insertSet(firstSet(id, gear, kind))
+            }
+        }
+    }
+
+    private fun gearFor(gear: String, kind: Int) = if (kind == ExerciseKind.CARDIO) "" else gear
+
+    suspend fun setExerciseNote(id: Long, note: String) = dao.setExerciseNote(id, note.trim())
     suspend fun deleteExercise(id: Long) = dao.deleteExercise(id)
+
+    /** Guarda el orden de los ejercicios de una hoja tal como queda tras arrastrarlos. */
+    suspend fun reorderExercises(orderedIds: List<Long>) {
+        db.withTransaction {
+            orderedIds.forEachIndexed { i, id -> dao.setExercisePosition(id, i) }
+        }
+    }
 
     // --- Series ---
 
@@ -163,6 +204,7 @@ class GymRepository(private val db: GymDatabase) {
                     position = (sets.maxOfOrNull { it.position } ?: -1) + 1,
                     reps = last?.reps ?: 10,
                     weight = last?.weight ?: 0.0,
+                    minutes = last?.minutes ?: 0,
                 ),
             )
         }
@@ -181,12 +223,19 @@ class GymRepository(private val db: GymDatabase) {
                 if (s.position != position) dao.setPosition(s.id, position)
             }
             dao.insertSet(
-                SetEntity(exerciseId = exerciseId, position = index + 1, reps = source.reps, weight = source.weight),
+                SetEntity(
+                    exerciseId = exerciseId,
+                    position = index + 1,
+                    reps = source.reps,
+                    weight = source.weight,
+                    minutes = source.minutes,
+                ),
             )
         }
     }
 
     suspend fun updateSet(setId: Long, reps: Int, weight: Double) = dao.updateSetValues(setId, reps, weight)
+    suspend fun setMinutes(setId: Long, minutes: Int) = dao.setMinutes(setId, minutes)
 
     /** "Usar en todas las series": copia solo los valores indicados a todas las series del ejercicio. */
     suspend fun applyToAllSets(exerciseId: Long, reps: Int?, weight: Double?) {
@@ -205,6 +254,58 @@ class GymRepository(private val db: GymDatabase) {
         val exerciseId = dao.lastExerciseBefore(exerciseName.trim(), before.toEpochDay()) ?: return null
         val sets = dao.setsOf(exerciseId)
         val s = sets.getOrNull(setIndex) ?: sets.lastOrNull() ?: return null
-        return WorkSet(s.id, s.reps, s.weight, s.done)
+        return WorkSet(s.id, s.reps, s.weight, s.done, s.minutes)
+    }
+
+    /** La última nota que se le puso a este ejercicio en un día anterior a [before]. */
+    suspend fun lastNote(exerciseName: String, before: LocalDate): PastNote? =
+        dao.lastNoteBefore(exerciseName.trim(), before.toEpochDay())
+            ?.let { PastNote(it.note.trim(), LocalDate.ofEpochDay(it.date)) }
+
+    // --- Exportar e importar ---
+
+    /** Todos los días (por fecha) y después todas las plantillas. */
+    suspend fun allSheets(): List<Sheet> = dao.allSheets().map { it.toModel() }
+
+    /** Sustituye todo lo que hay en la app por [sheets]. Si algo falla, no cambia nada. */
+    suspend fun replaceAll(sheets: List<Sheet>) {
+        db.withTransaction {
+            dao.deleteAllSheets()
+            for (s in sheets) {
+                val sheetId = dao.insertSheet(
+                    SheetEntity(
+                        kind = if (s.isTemplate) SheetKind.TEMPLATE else SheetKind.DAY,
+                        date = if (s.isTemplate) null else s.date?.toEpochDay(),
+                        name = s.name,
+                        colorArgb = s.colorArgb,
+                        note = s.note,
+                    ),
+                )
+                s.exercises.forEachIndexed { i, e ->
+                    val exerciseId = dao.insertExercise(
+                        ExerciseEntity(
+                            sheetId = sheetId,
+                            position = i,
+                            name = e.name,
+                            gear = e.gear,
+                            kind = e.kind,
+                            note = e.note,
+                        ),
+                    )
+                    dao.insertSets(
+                        e.sets.mapIndexed { j, w ->
+                            SetEntity(
+                                exerciseId = exerciseId,
+                                position = j,
+                                reps = w.reps,
+                                weight = w.weight,
+                                done = w.done && !s.isTemplate,
+                                minutes = w.minutes,
+                            )
+                        },
+                    )
+                }
+            }
+        }
     }
 }

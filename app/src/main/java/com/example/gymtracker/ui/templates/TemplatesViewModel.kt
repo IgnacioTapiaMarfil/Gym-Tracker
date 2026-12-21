@@ -19,6 +19,7 @@ class TemplatesViewModel(private val repo: GymRepository) : ViewModel() {
     }
 }
 
+/** Editor de una plantilla. Las notas de la plantilla se guardan con [setSheetNote]. */
 class TemplateEditorViewModel(repo: GymRepository, private val templateId: Long) : SheetEditorViewModel(repo) {
     val sheet: StateFlow<Sheet?> = repo.observeSheet(templateId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

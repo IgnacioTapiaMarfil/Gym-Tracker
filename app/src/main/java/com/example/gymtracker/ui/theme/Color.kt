@@ -12,4 +12,6 @@ object Gym {
     val Faint = Color(0xFF7F8DA6)
     val Accent = Color(0xFF5AA5FF)
     val Danger = Color(0xFFFF6B61)
+    /** Subidas en el resumen (las bajadas van en Danger). */
+    val Up = Color(0xFF4CC38A)
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -180,6 +181,9 @@ private fun SelectedDayPanel(ui: CalendarUi, onOpenDay: (LocalDate) -> Unit) {
         Column {
             Text(sheet?.name ?: "Sin entrenamiento", style = GymText.Title)
             Text(whenText, color = Gym.Muted)
+        }
+        sheet?.note?.takeIf { it.isNotBlank() }?.let { note ->
+            Text(note, color = Gym.Muted, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Text(
             sheet?.exercises

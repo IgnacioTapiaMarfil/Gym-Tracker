@@ -3,12 +3,14 @@ package com.example.gymtracker.ui.sheet
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,10 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -30,14 +35,18 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,25 +55,41 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.gymtracker.data.Exercise
+import com.example.gymtracker.data.ExerciseKind
+import com.example.gymtracker.data.ExerciseSuggestion
 import com.example.gymtracker.data.Gear
+import com.example.gymtracker.data.PastNote
 import com.example.gymtracker.data.WorkSet
+import com.example.gymtracker.data.matchSuggestions
+import com.example.gymtracker.ui.components.AddNoteButton
 import com.example.gymtracker.ui.components.CheckSquare
 import com.example.gymtracker.ui.components.GymIcons
+import com.example.gymtracker.ui.components.NoteDialog
 import com.example.gymtracker.ui.components.PlatesMini
 import com.example.gymtracker.ui.formatKg
 import com.example.gymtracker.ui.rangeText
+import com.example.gymtracker.ui.shortDate
 import com.example.gymtracker.ui.theme.Gym
 import com.example.gymtracker.ui.theme.GymText
 
@@ -77,6 +102,8 @@ private val ColKg = 68.dp
 private val ColMenu = 40.dp
 private val RowStart = 16.dp
 private val RowEnd = 4.dp
+
+private const val MAX_MINUTES = 999
 
 /** Cabecera: Ejercicio | Series | Reps | Peso (kg). */
 @Composable
@@ -133,7 +160,7 @@ private fun NumberText(text: String, modifier: Modifier = Modifier) {
 
 /** Valor de una serie que se toca para cambiarlo (subrayado, como en el diseño). */
 @Composable
-private fun EditableNumber(text: String, label: String, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun EditableNumber(text: String, label: String, width: Dp, onClick: () -> Unit) {
     Column(
         Modifier
             .width(width)
@@ -153,33 +180,50 @@ private fun EditableNumber(text: String, label: String, width: androidx.compose.
     }
 }
 
+/**
+ * Una fila de la tabla: el ejercicio y, desplegado, sus series (o sus minutos si es de cardio) y su nota.
+ * [dragHandle] va en la fila del ejercicio: manteniéndola pulsada se arrastra para cambiar el orden.
+ */
 @Composable
 fun ExerciseItem(
     exercise: Exercise,
     index: Int,
     expanded: Boolean,
     showChecks: Boolean,
+    pastNote: PastNote?,
+    dragging: Boolean,
+    dragHandle: Modifier,
     onToggleExpanded: () -> Unit,
     onToggleDone: () -> Unit,
     onToggleSet: (WorkSet) -> Unit,
     onEditSet: (Int, EditField) -> Unit,
+    onEditMinutes: () -> Unit,
     onDuplicateSet: (WorkSet) -> Unit,
     onDeleteSet: (WorkSet) -> Unit,
     onAddSet: () -> Unit,
+    onEditNote: () -> Unit,
     onEdit: () -> Unit,
+    onHistory: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val sets = exercise.sets
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (expanded) Gym.Surface else Color.Transparent)
+            .background(
+                when {
+                    dragging -> Gym.Line
+                    expanded -> Gym.Surface
+                    else -> Color.Transparent
+                },
+            )
             .animateContentSize(),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(60.dp)
+                .then(dragHandle)
                 .clickable(onClickLabel = if (expanded) "Plegar" else "Desplegar", onClick = onToggleExpanded)
                 .padding(start = RowStart, end = RowEnd),
             verticalAlignment = Alignment.CenterVertically,
@@ -203,18 +247,30 @@ fun ExerciseItem(
                     autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 17.sp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(exercise.gear, color = Gym.Muted, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1)
+                    Text(
+                        if (exercise.isCardio) "Cardio" else exercise.gear,
+                        color = Gym.Muted,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        maxLines = 1,
+                    )
                     if (exercise.usesBarbell && !expanded && sets.isNotEmpty()) {
                         PlatesMini(sets.maxOf { it.weight })
                     }
                 }
             }
-            // El hueco a la izquierda de cada número evita que los rangos se peguen ("6–10" "60–82,5").
-            NumberText("${sets.size}", Modifier.width(ColSeries).padding(start = 6.dp))
-            NumberText(rangeText(sets.map { it.reps }) { it.toString() }, Modifier.width(ColReps).padding(start = 8.dp))
-            NumberText(rangeText(sets.map { it.weight }, ::formatKg), Modifier.width(ColKg).padding(start = 8.dp))
+            if (exercise.isCardio) {
+                // El cardio no tiene series ni peso: los minutos ocupan las tres columnas.
+                NumberText("${exercise.minutes} min", Modifier.width(ColSeries + ColReps + ColKg).padding(start = 6.dp))
+            } else {
+                // El hueco a la izquierda de cada número evita que los rangos se peguen ("6–10" "60–82,5").
+                NumberText("${sets.size}", Modifier.width(ColSeries).padding(start = 6.dp))
+                NumberText(rangeText(sets.map { it.reps }) { it.toString() }, Modifier.width(ColReps).padding(start = 8.dp))
+                NumberText(rangeText(sets.map { it.weight }, ::formatKg), Modifier.width(ColKg).padding(start = 8.dp))
+            }
             RowMenu("Opciones de ${exercise.name}") { close ->
                 DropdownMenuItem(text = { Text("Editar ejercicio") }, onClick = { close(); onEdit() })
+                DropdownMenuItem(text = { Text("Ver historial") }, onClick = { close(); onHistory() })
                 DropdownMenuItem(
                     text = { Text("Eliminar ejercicio", color = Gym.Danger) },
                     onClick = { close(); onDelete() },
@@ -224,53 +280,101 @@ fun ExerciseItem(
 
         if (expanded) {
             Column(Modifier.padding(start = RowStart, end = RowEnd, bottom = 4.dp)) {
-                sets.forEachIndexed { i, set ->
+                if (exercise.isCardio) {
                     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(ColCheck), contentAlignment = Alignment.CenterStart) {
-                            if (showChecks) CheckSquare(set.done, { onToggleSet(set) }, "Marcar serie ${i + 1}")
+                        Spacer(Modifier.width(ColCheck))
+                        Text("Tiempo", color = Gym.Muted, modifier = Modifier.weight(1f))
+                        EditableNumber("${exercise.minutes} min", "Cambiar los minutos", ColReps + ColKg, onEditMinutes)
+                        Spacer(Modifier.width(ColMenu))
+                    }
+                } else {
+                    sets.forEachIndexed { i, set ->
+                        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(ColCheck), contentAlignment = Alignment.CenterStart) {
+                                if (showChecks) CheckSquare(set.done, { onToggleSet(set) }, "Marcar serie ${i + 1}")
+                            }
+                            Row(
+                                Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text("Serie ${i + 1}", color = Gym.Muted, maxLines = 1)
+                                if (exercise.usesBarbell) PlatesMini(set.weight)
+                            }
+                            Spacer(Modifier.width(ColSeries))
+                            EditableNumber("${set.reps}", "Cambiar repeticiones de la serie ${i + 1}", ColReps) {
+                                onEditSet(i, EditField.REPS)
+                            }
+                            EditableNumber(formatKg(set.weight), "Cambiar peso de la serie ${i + 1}", ColKg) {
+                                onEditSet(i, EditField.WEIGHT)
+                            }
+                            RowMenu("Opciones de la serie ${i + 1}") { close ->
+                                DropdownMenuItem(text = { Text("Duplicar serie") }, onClick = { close(); onDuplicateSet(set) })
+                                DropdownMenuItem(
+                                    text = { Text("Eliminar serie", color = Gym.Danger) },
+                                    onClick = { close(); onDeleteSet(set) },
+                                )
+                            }
                         }
+                    }
+                }
+
+                // "Añadir serie" y, si aún no hay nota, "Añadir nota" en la misma fila.
+                Row(
+                    Modifier.padding(start = ColCheck - 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!exercise.isCardio) {
                         Row(
-                            Modifier.weight(1f),
+                            Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button, onClick = onAddSet)
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("Serie ${i + 1}", color = Gym.Muted, maxLines = 1)
-                            if (exercise.usesBarbell) PlatesMini(set.weight)
-                        }
-                        Spacer(Modifier.width(ColSeries))
-                        EditableNumber("${set.reps}", "Cambiar repeticiones de la serie ${i + 1}", ColReps) {
-                            onEditSet(i, EditField.REPS)
-                        }
-                        EditableNumber(formatKg(set.weight), "Cambiar peso de la serie ${i + 1}", ColKg) {
-                            onEditSet(i, EditField.WEIGHT)
-                        }
-                        RowMenu("Opciones de la serie ${i + 1}") { close ->
-                            DropdownMenuItem(text = { Text("Duplicar serie") }, onClick = { close(); onDuplicateSet(set) })
-                            DropdownMenuItem(
-                                text = { Text("Eliminar serie", color = Gym.Danger) },
-                                onClick = { close(); onDeleteSet(set) },
-                            )
+                            Icon(GymIcons.Plus, contentDescription = null, tint = Gym.Text, modifier = Modifier.size(18.dp))
+                            Text("Añadir serie", fontWeight = FontWeight.SemiBold)
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier
-                            .padding(start = ColCheck - 8.dp)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClick = onAddSet)
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(GymIcons.Plus, contentDescription = null, tint = Gym.Text, modifier = Modifier.size(18.dp))
-                        Text("Añadir serie", fontWeight = FontWeight.SemiBold)
+                    if (exercise.note.isBlank()) {
+                        AddNoteButton("Añadir nota", onEditNote, Modifier.padding(start = 8.dp))
                     }
                 }
+
+                ExerciseNotes(exercise.note, pastNote, onEditNote)
             }
         }
         HorizontalDivider(color = Gym.Line)
+    }
+}
+
+/** La nota del ejercicio (se toca para cambiarla) y la de la última vez, si es distinta. */
+@Composable
+private fun ExerciseNotes(note: String, pastNote: PastNote?, onEdit: () -> Unit) {
+    val showPast = pastNote != null && pastNote.text != note.trim()
+    if (note.isBlank() && !showPast) return
+    Column(
+        Modifier.padding(start = ColCheck, end = 12.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (note.isNotBlank()) {
+            Text(
+                note,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClickLabel = "Editar nota", role = Role.Button, onClick = onEdit)
+                    .padding(vertical = 4.dp),
+            )
+        }
+        if (showPast) {
+            Text("Nota del ${shortDate(pastNote!!.date)}: ${pastNote.text}", color = Gym.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        }
     }
 }
 
@@ -290,7 +394,17 @@ fun AddExerciseRow(onClick: () -> Unit) {
     }
 }
 
-/** Diálogo para crear o editar un ejercicio: nombre y material. */
+@Composable
+private fun chipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = Gym.Text,
+    selectedLabelColor = Gym.Background,
+    labelColor = Gym.Text,
+)
+
+/**
+ * Diálogo para crear o editar un ejercicio: nombre (con sugerencias de los ya usados),
+ * fuerza o cardio y, si es de fuerza, el material.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExerciseDialog(
@@ -298,11 +412,17 @@ fun ExerciseDialog(
     confirmLabel: String,
     initialName: String,
     initialGear: String,
-    onConfirm: (String, String) -> Unit,
+    initialKind: Int,
+    suggestions: List<ExerciseSuggestion>,
+    onConfirm: (name: String, gear: String, kind: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var gear by rememberSaveable { mutableStateOf(initialGear) }
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initialName, TextRange(initialName.length)))
+    }
+    var gear by rememberSaveable { mutableStateOf(initialGear.ifBlank { Gear.BARBELL }) }
+    var kind by rememberSaveable { mutableIntStateOf(initialKind) }
+    val matches = remember(name.text, suggestions) { matchSuggestions(name.text, suggestions) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
@@ -311,37 +431,137 @@ fun ExerciseDialog(
         containerColor = Gym.Surface,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nombre") },
-                    placeholder = { Text("Por ejemplo, Press banca") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focus),
-                )
-                Text("Material", color = Gym.Muted, style = GymText.Label)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Gear.all.forEach { g ->
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Nombre") },
+                        placeholder = { Text("Por ejemplo, Press banca") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focus),
+                    )
+                    if (matches.isNotEmpty()) {
+                        Column(
+                            Modifier
+                                .padding(top = 6.dp)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Gym.Background),
+                        ) {
+                            matches.forEach { s ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .clickable(onClickLabel = "Usar ${s.name}") {
+                                            name = TextFieldValue(s.name, TextRange(s.name.length))
+                                            kind = s.kind
+                                            if (s.kind == ExerciseKind.STRENGTH && s.gear.isNotBlank()) gear = s.gear
+                                        }
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(s.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (s.kind == ExerciseKind.CARDIO) "Cardio" else s.gear,
+                                        color = Gym.Muted,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Tipo", color = Gym.Muted, style = GymText.Label)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(ExerciseKind.STRENGTH to "Fuerza", ExerciseKind.CARDIO to "Cardio").forEach { (k, label) ->
                         FilterChip(
-                            selected = g == gear,
-                            onClick = { gear = g },
-                            label = { Text(g) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Gym.Text,
-                                selectedLabelColor = Gym.Background,
-                                labelColor = Gym.Text,
-                            ),
+                            selected = kind == k,
+                            onClick = { kind = k },
+                            label = { Text(label) },
+                            colors = chipColors(),
                         )
                     }
+                }
+                if (kind == ExerciseKind.STRENGTH) {
+                    Text("Material", color = Gym.Muted, style = GymText.Label)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Gear.all.forEach { g ->
+                            FilterChip(
+                                selected = g == gear,
+                                onClick = { gear = g },
+                                label = { Text(g) },
+                                colors = chipColors(),
+                            )
+                        }
+                    }
+                } else {
+                    Text("Se apunta el tiempo en minutos, sin series.", color = Gym.Muted, fontSize = 14.sp)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name, gear) }, enabled = name.isNotBlank()) { Text(confirmLabel) }
+            TextButton(
+                onClick = { onConfirm(name.text, if (kind == ExerciseKind.CARDIO) "" else gear, kind) },
+                enabled = name.text.isNotBlank(),
+            ) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Minutos de un ejercicio de cardio: se escriben o se ajustan de 5 en 5. */
+@Composable
+fun MinutesDialog(exerciseName: String, initial: Int, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue("$initial", TextRange(0, "$initial".length)))
+    }
+    val minutes = text.text.toIntOrNull()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    fun step(delta: Int) {
+        val value = ((minutes ?: 0) + delta).coerceIn(0, MAX_MINUTES).toString()
+        text = TextFieldValue(value, TextRange(value.length))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Gym.Surface,
+        title = { Text("Tiempo de $exerciseName") },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { step(-5) }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text("−5", fontWeight = FontWeight.Bold, color = Gym.Text)
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { v -> if (v.text.length <= 3 && v.text.all(Char::isDigit)) text = v },
+                    suffix = { Text("min") },
+                    singleLine = true,
+                    textStyle = GymText.Number.copy(textAlign = TextAlign.Center),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focus)
+                        .semantics { contentDescription = "Minutos" },
+                )
+                OutlinedButton(onClick = { step(5) }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text("+5", fontWeight = FontWeight.Bold, color = Gym.Text)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { minutes?.let(onSave) }, enabled = minutes != null) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
@@ -371,8 +591,8 @@ private sealed interface ExerciseDialogState {
 }
 
 /**
- * La lista completa de una hoja: ejercicios desplegables, "Añadir ejercicio"
- * y todos sus diálogos (crear/editar/borrar ejercicio y "Cambiar peso").
+ * La lista completa de una hoja: ejercicios desplegables que se pueden arrastrar para ordenarlos,
+ * "Añadir ejercicio" y todos sus diálogos (crear/editar/borrar ejercicio, notas, minutos y "Cambiar peso").
  */
 @Composable
 fun SheetExerciseList(
@@ -380,33 +600,103 @@ fun SheetExerciseList(
     expanded: Set<Long>,
     showChecks: Boolean,
     vm: SheetEditorViewModel,
+    onOpenHistory: (String) -> Unit,
     modifier: Modifier = Modifier,
     emptyContent: (@Composable () -> Unit)? = null,
 ) {
     val editing by vm.editing.collectAsStateWithLifecycle()
+    val pastNotes by vm.pastNotes.collectAsStateWithLifecycle()
+    val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ExerciseDialogState?>(null) }
     var toDelete by remember { mutableStateOf<Exercise?>(null) }
+    var noteFor by remember { mutableStateOf<Exercise?>(null) }
+    var minutesFor by remember { mutableStateOf<Exercise?>(null) }
 
-    LazyColumn(modifier) {
-        if (exercises.isEmpty() && emptyContent != null) {
+    // Mientras se arrastra (y hasta que la base de datos guarda el cambio) se enseña este orden.
+    val localOrder = remember { mutableStateOf<List<Long>?>(null) }
+    val currentExercises by rememberUpdatedState(exercises)
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val reorder = remember(listState) {
+        ReorderState(
+            listState = listState,
+            scope = scope,
+            onStart = { localOrder.value = currentExercises.map { it.id } },
+            onMove = { from, to ->
+                localOrder.value = localOrder.value?.toMutableList()?.apply {
+                    val i = indexOf(from)
+                    val j = indexOf(to)
+                    if (i >= 0 && j >= 0) add(j, removeAt(i))
+                }
+            },
+            onDrop = {
+                val order = localOrder.value
+                if (order == null || order == currentExercises.map { it.id }) localOrder.value = null
+                else vm.reorder(order)
+            },
+        )
+    }
+    LaunchedEffect(exercises) {
+        val order = localOrder.value ?: return@LaunchedEffect
+        val ids = exercises.map { it.id }
+        if (reorder.draggingKey == null && (ids == order || ids.toSet() != order.toSet())) localOrder.value = null
+    }
+    val shown = localOrder.value?.let { order ->
+        val byId = exercises.associateBy { it.id }
+        order.mapNotNull { byId[it] } + exercises.filter { it.id !in order }
+    } ?: exercises
+
+    LazyColumn(modifier, state = listState) {
+        if (shown.isEmpty() && emptyContent != null) {
             item(key = "empty") { emptyContent() }
         }
-        itemsIndexed(exercises, key = { _, e -> e.id }) { index, ex ->
-            ExerciseItem(
-                exercise = ex,
-                index = index,
-                expanded = ex.id in expanded,
-                showChecks = showChecks,
-                onToggleExpanded = { vm.toggleExpanded(ex.id) },
-                onToggleDone = { vm.toggleExercise(ex) },
-                onToggleSet = { vm.toggleSet(it) },
-                onEditSet = { i, field -> vm.startEdit(ex, i, field) },
-                onDuplicateSet = { vm.duplicateSet(ex.id, it.id) },
-                onDeleteSet = { vm.deleteSet(it.id) },
-                onAddSet = { vm.addSet(ex.id) },
-                onEdit = { dialog = ExerciseDialogState.Edit(ex) },
-                onDelete = { toDelete = ex },
-            )
+        itemsIndexed(shown, key = { _, e -> e.id }) { index, ex ->
+            val dragging = reorder.draggingKey == ex.id
+            Box(
+                if (dragging) {
+                    Modifier
+                        .zIndex(1f)
+                        .graphicsLayer { translationY = reorder.offset }
+                } else {
+                    Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                },
+            ) {
+                ExerciseItem(
+                    exercise = ex,
+                    index = index,
+                    expanded = ex.id in expanded,
+                    showChecks = showChecks,
+                    pastNote = pastNotes[ex.id],
+                    dragging = dragging,
+                    dragHandle = Modifier.pointerInput(ex.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                reorder.start(ex.id)
+                            },
+                            onDragEnd = { reorder.end() },
+                            onDragCancel = { reorder.end() },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                reorder.drag(amount.y)
+                            },
+                        )
+                    },
+                    onToggleExpanded = { vm.toggleExpanded(ex.id) },
+                    onToggleDone = { vm.toggleExercise(ex) },
+                    onToggleSet = { vm.toggleSet(it) },
+                    onEditSet = { i, field -> vm.startEdit(ex, i, field) },
+                    onEditMinutes = { minutesFor = ex },
+                    onDuplicateSet = { vm.duplicateSet(ex.id, it.id) },
+                    onDeleteSet = { vm.deleteSet(it.id) },
+                    onAddSet = { vm.addSet(ex.id) },
+                    onEditNote = { noteFor = ex },
+                    onEdit = { dialog = ExerciseDialogState.Edit(ex) },
+                    onHistory = { onOpenHistory(ex.name) },
+                    onDelete = { toDelete = ex },
+                )
+            }
         }
         item(key = "add") { AddExerciseRow { dialog = ExerciseDialogState.Add } }
     }
@@ -417,7 +707,9 @@ fun SheetExerciseList(
             confirmLabel = "Añadir",
             initialName = "",
             initialGear = Gear.BARBELL,
-            onConfirm = { name, gear -> vm.addExercise(name, gear); dialog = null },
+            initialKind = ExerciseKind.STRENGTH,
+            suggestions = suggestions,
+            onConfirm = { name, gear, kind -> vm.addExercise(name, gear, kind); dialog = null },
             onDismiss = { dialog = null },
         )
         is ExerciseDialogState.Edit -> ExerciseDialog(
@@ -425,7 +717,9 @@ fun SheetExerciseList(
             confirmLabel = "Guardar",
             initialName = d.exercise.name,
             initialGear = d.exercise.gear,
-            onConfirm = { name, gear -> vm.editExercise(d.exercise.id, name, gear); dialog = null },
+            initialKind = d.exercise.kind,
+            suggestions = suggestions,
+            onConfirm = { name, gear, kind -> vm.editExercise(d.exercise.id, name, gear, kind); dialog = null },
             onDismiss = { dialog = null },
         )
         null -> Unit
@@ -434,10 +728,28 @@ fun SheetExerciseList(
     toDelete?.let { ex ->
         ConfirmDialog(
             title = "¿Eliminar ${ex.name}?",
-            text = "Se borrarán también sus series.",
+            text = if (ex.isCardio) "Se borrará con su tiempo y su nota." else "Se borrarán también sus series.",
             confirmLabel = "Eliminar",
             onConfirm = { vm.deleteExercise(ex.id); toDelete = null },
             onDismiss = { toDelete = null },
+        )
+    }
+
+    noteFor?.let { ex ->
+        NoteDialog(
+            title = "Nota de ${ex.name}",
+            initial = ex.note,
+            onSave = { vm.setExerciseNote(ex.id, it); noteFor = null },
+            onDismiss = { noteFor = null },
+        )
+    }
+
+    minutesFor?.let { ex ->
+        MinutesDialog(
+            exerciseName = ex.name,
+            initial = ex.minutes,
+            onSave = { vm.setMinutes(ex, it); minutesFor = null },
+            onDismiss = { minutesFor = null },
         )
     }
 

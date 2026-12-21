@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,8 @@ import com.example.gymtracker.data.Sheet
 import com.example.gymtracker.ui.components.ColorBar
 import com.example.gymtracker.ui.components.GymIcons
 import com.example.gymtracker.ui.components.IconBtn
+import com.example.gymtracker.ui.components.NoteDialog
+import com.example.gymtracker.ui.components.NoteLine
 import com.example.gymtracker.ui.components.SurfaceButton
 import com.example.gymtracker.ui.dayTitle
 import com.example.gymtracker.ui.exerciseSummary
@@ -50,11 +53,17 @@ import java.time.LocalDate
  * [onTemplateSaved] recibe el id de la plantilla creada con "Guardar día como plantilla".
  */
 @Composable
-fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit, onTemplateSaved: (Long) -> Unit) {
+fun DayScreen(
+    vm: DayViewModel,
+    onOpenCalendar: (LocalDate) -> Unit,
+    onTemplateSaved: (Long) -> Unit,
+    onOpenHistory: (String) -> Unit,
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
     val pending by vm.pendingTemplate.collectAsStateWithLifecycle()
+    var editingNote by rememberSaveable { mutableStateOf(false) }
 
     val sheet = ui.sheet
     val exercises = sheet?.exercises.orEmpty()
@@ -115,6 +124,9 @@ fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit, onTemplateS
                     onSaveDay = { vm.saveAsTemplate(onTemplateSaved) },
                 )
             }
+            if (!ui.loading) {
+                NoteLine(sheet?.note.orEmpty(), "Nota del día", onEdit = { editingNote = true })
+            }
         }
 
         TableHeader()
@@ -123,6 +135,7 @@ fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit, onTemplateS
             expanded = expanded,
             showChecks = true,
             vm = vm,
+            onOpenHistory = onOpenHistory,
             modifier = Modifier.weight(1f),
             emptyContent = if (ui.loading) null else {
                 {
@@ -133,6 +146,15 @@ fun DayScreen(vm: DayViewModel, onOpenCalendar: (LocalDate) -> Unit, onTemplateS
                     )
                 }
             },
+        )
+    }
+
+    if (editingNote) {
+        NoteDialog(
+            title = "Nota del día",
+            initial = sheet?.note.orEmpty(),
+            onSave = { vm.setSheetNote(it); editingNote = false },
+            onDismiss = { editingNote = false },
         )
     }
 

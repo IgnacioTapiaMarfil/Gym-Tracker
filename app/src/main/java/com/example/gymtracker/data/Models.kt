@@ -1,6 +1,8 @@
 package com.example.gymtracker.data
 
+import java.text.Normalizer
 import java.time.LocalDate
+import java.util.Locale
 
 /** Lo que ven las pantallas: un día o una plantilla con sus ejercicios ya ordenados. */
 data class Sheet(
@@ -10,6 +12,7 @@ data class Sheet(
     val name: String,
     val colorArgb: Long,
     val exercises: List<Exercise>,
+    val note: String = "",
 ) {
     val allSets: List<WorkSet> get() = exercises.flatMap { it.sets }
     val doneSets: Int get() = allSets.count { it.done }
@@ -20,9 +23,14 @@ data class Exercise(
     val name: String,
     val gear: String,
     val sets: List<WorkSet>,
+    val kind: Int = ExerciseKind.STRENGTH,
+    val note: String = "",
 ) {
-    val usesBarbell: Boolean get() = gear == Gear.BARBELL
+    val isCardio: Boolean get() = kind == ExerciseKind.CARDIO
+    val usesBarbell: Boolean get() = !isCardio && gear == Gear.BARBELL
     val allDone: Boolean get() = sets.isNotEmpty() && sets.all { it.done }
+    /** Minutos de un ejercicio de cardio (están en su única serie). */
+    val minutes: Int get() = sets.firstOrNull()?.minutes ?: 0
 }
 
 data class WorkSet(
@@ -30,7 +38,14 @@ data class WorkSet(
     val reps: Int,
     val weight: Double,
     val done: Boolean,
+    val minutes: Int = 0,
 )
+
+/** La nota que tenía un ejercicio la última vez que se le puso una. */
+data class PastNote(val text: String, val date: LocalDate)
+
+/** Un ejercicio ya usado que se ofrece al escribir el nombre de uno nuevo. */
+data class ExerciseSuggestion(val name: String, val gear: String, val kind: Int)
 
 object Gear {
     const val BARBELL = "Barra"
@@ -41,6 +56,41 @@ object Gear {
         "Peso corporal" -> 0.0
         else -> 10.0
     }
+}
+
+/** Minutos con los que empieza un ejercicio de cardio nuevo. */
+const val DEFAULT_CARDIO_MINUTES = 20
+
+/**
+ * Cómo se reconoce que dos ejercicios son el mismo (para el historial y el resumen):
+ * por el nombre, sin distinguir mayúsculas ni espacios de más.
+ */
+fun exerciseKey(name: String): String = name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+
+/** Para buscar sin tildes ni mayúsculas: "Jalón" encuentra "jalon". */
+fun searchKey(text: String): String =
+    Normalizer.normalize(text.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+/**
+ * Sugerencias para lo escrito en [query]: primero las que empiezan igual, luego las que tienen
+ * una palabra que empieza igual y luego el resto; dentro de cada grupo, en el orden de [all]
+ * (las más recientes primero). No se sugiere lo que ya está escrito tal cual.
+ */
+fun matchSuggestions(query: String, all: List<ExerciseSuggestion>, limit: Int = 4): List<ExerciseSuggestion> {
+    val q = searchKey(query)
+    if (q.isEmpty()) return emptyList()
+    return all
+        .map { it to searchKey(it.name) }
+        .filter { (_, key) -> q in key && key != q }
+        .sortedBy { (_, key) ->
+            when {
+                key.startsWith(q) -> 0
+                key.split(' ').any { it.startsWith(q) } -> 1
+                else -> 2
+            }
+        }
+        .map { it.first }
+        .take(limit)
 }
 
 /**
@@ -75,6 +125,7 @@ fun SheetWithExercises.toModel(): Sheet = Sheet(
     date = sheet.date?.let(LocalDate::ofEpochDay),
     name = sheet.name,
     colorArgb = sheet.colorArgb,
+    note = sheet.note,
     exercises = exercises
         .sortedWith(compareBy({ it.exercise.position }, { it.exercise.id }))
         .map { e ->
@@ -82,9 +133,11 @@ fun SheetWithExercises.toModel(): Sheet = Sheet(
                 id = e.exercise.id,
                 name = e.exercise.name,
                 gear = e.exercise.gear,
+                kind = e.exercise.kind,
+                note = e.exercise.note,
                 sets = e.sets
                     .sortedWith(compareBy({ it.position }, { it.id }))
-                    .map { WorkSet(it.id, it.reps, it.weight, it.done) },
+                    .map { WorkSet(it.id, it.reps, it.weight, it.done, it.minutes) },
             )
         },
 )

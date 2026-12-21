@@ -3,11 +3,15 @@ package com.example.gymtracker.ui.sheet
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gymtracker.data.Exercise
+import com.example.gymtracker.data.ExerciseSuggestion
 import com.example.gymtracker.data.GymRepository
+import com.example.gymtracker.data.PastNote
 import com.example.gymtracker.data.WorkSet
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -23,7 +27,7 @@ data class SetEditTarget(
 
 /**
  * Lógica común a cualquier tabla de ejercicios (un día o una plantilla):
- * desplegar, añadir y borrar ejercicios y series, marcar hechas y editar valores.
+ * desplegar, añadir, ordenar y borrar ejercicios y series, marcar hechas, editar valores y notas.
  */
 abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewModel() {
 
@@ -32,6 +36,13 @@ abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewMod
 
     private val _editing = MutableStateFlow<SetEditTarget?>(null)
     val editing: StateFlow<SetEditTarget?> = _editing.asStateFlow()
+
+    /** Ejercicios ya usados, para autocompletar el nombre al añadir uno. */
+    val suggestions: StateFlow<List<ExerciseSuggestion>> = repo.observeExerciseSuggestions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Por id de ejercicio, la última nota que tuvo en un día anterior (solo en los días). */
+    open val pastNotes: StateFlow<Map<Long, PastNote>> = MutableStateFlow(emptyMap())
 
     /** Id de la hoja donde escribir (un día se crea al añadirle el primer ejercicio). */
     protected abstract suspend fun sheetIdForWrite(): Long
@@ -51,19 +62,33 @@ abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewMod
         }
     }
 
-    fun addExercise(name: String, gear: String) {
+    fun addExercise(name: String, gear: String, kind: Int) {
         viewModelScope.launch {
-            val id = repo.addExercise(sheetIdForWrite(), name, gear)
+            val id = repo.addExercise(sheetIdForWrite(), name, gear, kind)
             _expanded.update { it + id }
         }
     }
 
-    fun editExercise(id: Long, name: String, gear: String) {
-        viewModelScope.launch { repo.editExercise(id, name, gear) }
+    fun editExercise(id: Long, name: String, gear: String, kind: Int) {
+        viewModelScope.launch { repo.editExercise(id, name, gear, kind) }
     }
 
     fun deleteExercise(id: Long) {
         viewModelScope.launch { repo.deleteExercise(id) }
+    }
+
+    /** Guarda el nuevo orden de los ejercicios tras arrastrar uno. */
+    fun reorder(orderedIds: List<Long>) {
+        viewModelScope.launch { repo.reorderExercises(orderedIds) }
+    }
+
+    fun setExerciseNote(exerciseId: Long, note: String) {
+        viewModelScope.launch { repo.setExerciseNote(exerciseId, note) }
+    }
+
+    /** Nota del día o de la plantilla. */
+    fun setSheetNote(note: String) {
+        viewModelScope.launch { repo.setSheetNote(sheetIdForWrite(), note) }
     }
 
     fun addSet(exerciseId: Long) {
@@ -76,6 +101,12 @@ abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewMod
 
     fun toggleExercise(exercise: Exercise) {
         viewModelScope.launch { repo.setExerciseDone(exercise.id, !exercise.allDone) }
+    }
+
+    /** Minutos de un ejercicio de cardio. */
+    fun setMinutes(exercise: Exercise, minutes: Int) {
+        val set = exercise.sets.firstOrNull() ?: return
+        viewModelScope.launch { repo.setMinutes(set.id, minutes) }
     }
 
     fun startEdit(exercise: Exercise, setIndex: Int, field: EditField) {

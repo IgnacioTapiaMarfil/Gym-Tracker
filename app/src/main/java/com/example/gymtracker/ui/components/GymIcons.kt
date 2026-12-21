@@ -23,7 +23,7 @@ object GymIcons {
     val Today = stroke("today", "M4 5h16v14H4zM4 10h16M10 10v9")
     val Calendar = stroke("calendar", "M4 6h16v14H4zM4 11h16M8 3v4M16 3v4")
     val Templates = stroke("templates", "M5 4h14v5H5zM5 13h6v7H5zM15 13h4v7h-4z")
-
+    val Progress = stroke("progress", "M4 20h16M7 16v-4M12 16V7M17 16v-8")
     private fun stroke(name: String, vararg paths: String, width: Float = 2f): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             paths.forEach { d ->

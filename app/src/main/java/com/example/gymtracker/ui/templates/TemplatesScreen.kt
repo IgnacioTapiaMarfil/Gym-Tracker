@@ -50,6 +50,8 @@ import com.example.gymtracker.data.SheetColors
 import com.example.gymtracker.ui.components.ColorBar
 import com.example.gymtracker.ui.components.GymIcons
 import com.example.gymtracker.ui.components.IconBtn
+import com.example.gymtracker.ui.components.NoteDialog
+import com.example.gymtracker.ui.components.NoteLine
 import com.example.gymtracker.ui.components.PrimaryButton
 import com.example.gymtracker.ui.components.SurfaceButton
 import com.example.gymtracker.ui.exerciseSummary
@@ -130,7 +132,12 @@ private fun TemplateRow(template: Sheet, onOpen: () -> Unit, onUse: () -> Unit) 
  * Con [focusName] (recién guardada desde un día) el nombre sale seleccionado y con el teclado abierto.
  */
 @Composable
-fun TemplateEditorScreen(vm: TemplateEditorViewModel, focusName: Boolean, onBack: () -> Unit) {
+fun TemplateEditorScreen(
+    vm: TemplateEditorViewModel,
+    focusName: Boolean,
+    onBack: () -> Unit,
+    onOpenHistory: (String) -> Unit,
+) {
     val sheet by vm.sheet.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
     val s = sheet ?: return
@@ -138,6 +145,7 @@ fun TemplateEditorScreen(vm: TemplateEditorViewModel, focusName: Boolean, onBack
         mutableStateOf(TextFieldValue(s.name, if (focusName) TextRange(0, s.name.length) else TextRange(s.name.length)))
     }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var editingNote by rememberSaveable { mutableStateOf(false) }
     val nameFocus = remember { FocusRequester() }
     var focusDone by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -182,6 +190,7 @@ fun TemplateEditorScreen(vm: TemplateEditorViewModel, focusName: Boolean, onBack
                 "${exercisesText(s.exercises.size)} · ${seriesText(s.allSets.size)}",
                 color = Gym.Muted,
             )
+            NoteLine(s.note, "Nota de la plantilla", onEdit = { editingNote = true })
             ColorPicker(selected = s.colorArgb, onPick = vm::recolor)
         }
         TableHeader()
@@ -190,7 +199,17 @@ fun TemplateEditorScreen(vm: TemplateEditorViewModel, focusName: Boolean, onBack
             expanded = expanded,
             showChecks = false,
             vm = vm,
+            onOpenHistory = onOpenHistory,
             modifier = Modifier.weight(1f),
+        )
+    }
+
+    if (editingNote) {
+        NoteDialog(
+            title = "Nota de la plantilla",
+            initial = s.note,
+            onSave = { vm.setSheetNote(it); editingNote = false },
+            onDismiss = { editingNote = false },
         )
     }
 

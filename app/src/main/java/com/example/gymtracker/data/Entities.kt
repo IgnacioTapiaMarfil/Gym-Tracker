@@ -1,5 +1,6 @@
 package com.example.gymtracker.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -16,6 +17,15 @@ object SheetKind {
     const val TEMPLATE = 1
 }
 
+/** De fuerza (series con repeticiones y peso) o de cardio (solo minutos). */
+object ExerciseKind {
+    const val STRENGTH = 0
+    const val CARDIO = 1
+}
+
+// Los campos con defaultValue se añadieron en la versión 2 de la base de datos: el valor por defecto
+// es el que reciben los datos que ya existían al actualizar la app.
+
 @Entity(
     tableName = "sheets",
     indices = [Index(value = ["kind", "date"], unique = true)],
@@ -27,6 +37,8 @@ data class SheetEntity(
     val date: Long?,
     val name: String,
     val colorArgb: Long,
+    /** Nota del día o de la plantilla. */
+    @ColumnInfo(defaultValue = "") val note: String = "",
 )
 
 @Entity(
@@ -46,9 +58,13 @@ data class ExerciseEntity(
     val sheetId: Long,
     val position: Int,
     val name: String,
+    /** Material ("Barra", "Polea"…); vacío en cardio. */
     val gear: String,
+    @ColumnInfo(defaultValue = "0") val kind: Int = ExerciseKind.STRENGTH,
+    @ColumnInfo(defaultValue = "") val note: String = "",
 )
 
+/** Una serie. Un ejercicio de cardio tiene una sola, que guarda los minutos y si está hecho. */
 @Entity(
     tableName = "sets",
     foreignKeys = [
@@ -68,6 +84,7 @@ data class SetEntity(
     val reps: Int,
     val weight: Double,
     val done: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val minutes: Int = 0,
 )
 
 data class ExerciseWithSets(
@@ -81,3 +98,9 @@ data class SheetWithExercises(
     @Relation(entity = ExerciseEntity::class, parentColumn = "id", entityColumn = "sheetId")
     val exercises: List<ExerciseWithSets>,
 )
+
+/** Un ejercicio ya usado, para autocompletar el nombre. */
+data class ExerciseNameRow(val name: String, val gear: String, val kind: Int)
+
+/** La nota que tenía un ejercicio en un día anterior. */
+data class PastNoteRow(val note: String, val date: Long)

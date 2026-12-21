@@ -1,0 +1,43 @@
+package com.example.gymtracker.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SuggestionsTest {
+    private val all = listOf(
+        ExerciseSuggestion("Jalón al pecho", "Polea", ExerciseKind.STRENGTH),
+        ExerciseSuggestion("Press inclinado", "Mancuernas", ExerciseKind.STRENGTH),
+        ExerciseSuggestion("Press banca", "Barra", ExerciseKind.STRENGTH),
+        ExerciseSuggestion("Cinta", "", ExerciseKind.CARDIO),
+        ExerciseSuggestion("Curl con barra", "Barra", ExerciseKind.STRENGTH),
+    )
+
+    private fun names(query: String) = matchSuggestions(query, all).map { it.name }
+
+    @Test
+    fun startsWithFirstThenWordsThenAnywhereKeepingRecentOrder() {
+        // Las dos empiezan por "pre": en el orden de la lista (más reciente primero).
+        assertEquals(listOf("Press inclinado", "Press banca"), names("pre"))
+        // "ba" empieza una palabra en las dos.
+        assertEquals(listOf("Press banca", "Curl con barra"), names("ba"))
+        // "c": "Cinta" y "Curl…" empiezan así; "Press banca" lo tiene dentro de una palabra.
+        assertEquals(listOf("Cinta", "Curl con barra", "Jalón al pecho", "Press inclinado"), names("c"))
+    }
+
+    @Test
+    fun ignoresAccentsAndCase() {
+        assertEquals(listOf("Jalón al pecho"), names("JALON"))
+        assertEquals(listOf("Cinta"), names("cin"))
+    }
+
+    @Test
+    fun emptyQueryOrExactNameGivesNothing() {
+        assertEquals(emptyList<String>(), names("  "))
+        assertEquals(emptyList<String>(), names("press banca"))
+    }
+
+    @Test
+    fun exerciseKeyIgnoresCaseAndSpaces() {
+        assertEquals(exerciseKey("Press banca"), exerciseKey("  press   BANCA "))
+    }
+}
