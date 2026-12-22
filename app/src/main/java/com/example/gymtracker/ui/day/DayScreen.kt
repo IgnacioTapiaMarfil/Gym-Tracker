@@ -381,7 +381,7 @@ private fun TemplateMenu(
     }
 }
 
-/** "¿Qué rutina vas a hacer hoy?" (o "el martes 23"): las rutinas guardadas y, debajo, "Nueva rutina". */
+/** "¿Qué rutina vas a hacer hoy?" (o "el martes 23"; "¿Qué rutina hiciste…?" si ya pasó): las rutinas guardadas y, debajo, "Nueva rutina". */
 @Composable
 private fun RoutinePickerDialog(
     date: LocalDate,
@@ -395,7 +395,7 @@ private fun RoutinePickerDialog(
         containerColor = Gym.Surface,
         title = {
             val day = if (date == LocalDate.now()) "hoy" else "el " + dayShort(date).replaceFirstChar { it.lowercase() }
-            Text("¿Qué rutina vas a hacer $day?")
+            Text(if (date < LocalDate.now()) "¿Qué rutina hiciste $day?" else "¿Qué rutina vas a hacer $day?")
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

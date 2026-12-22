@@ -82,6 +82,7 @@ class DayViewModel(
 
     fun previousDay() = date.update { it.minusDays(1) }
     fun nextDay() = date.update { it.plusDays(1) }
+    fun showToday() { date.value = LocalDate.now() }
 
     fun chooseTemplate(template: Sheet) {
         viewModelScope.launch {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import com.example.gymtracker.ui.templates.TemplateEditorScreen
 import com.example.gymtracker.ui.templates.TemplateEditorViewModel
 import com.example.gymtracker.ui.templates.TemplatesScreen
 import com.example.gymtracker.ui.templates.TemplatesViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import com.example.gymtracker.ui.theme.Gym
 import java.time.LocalDate
 
@@ -161,6 +163,9 @@ fun GymApp(repo: GymRepository) {
 
     val update = rememberUpdateState()
     var area by remember { mutableStateOf(IntSize.Zero) }
+    // Pulsar la pestaña en la que ya estás no rehace la pantalla (se veía un parpadeo mientras cargaba):
+    // la misma pantalla vuelve a hoy, si no estaba ya en hoy.
+    val backToToday = remember { MutableSharedFlow<Tab>(extraBufferCapacity = 1) }
     UpdateDialog(update)
 
     Scaffold(
@@ -171,10 +176,11 @@ fun GymApp(repo: GymRepository) {
             if (tab != null) Column {
                 GymBottomBar(tab) { selected ->
                     when (selected) {
-                        Tab.CALENDAR -> nav.goToCalendar()
-                        Tab.TODAY -> nav.goToTab(Routes.day())
-                        Tab.TEMPLATES -> nav.goToTab(Routes.TEMPLATES)
-                        Tab.PROGRESS -> nav.goToTab(Routes.PROGRESS)
+                        Tab.CALENDAR -> if (tab == Tab.CALENDAR) backToToday.tryEmit(Tab.CALENDAR) else nav.goToCalendar()
+                        Tab.TODAY -> if (tab == Tab.TODAY) backToToday.tryEmit(Tab.TODAY) else nav.goToTab(Routes.day())
+                        // Desde dentro de una rutina sí vuelve a la lista.
+                        Tab.TEMPLATES -> if (route != Routes.TEMPLATES) nav.goToTab(Routes.TEMPLATES)
+                        Tab.PROGRESS -> if (tab != Tab.PROGRESS) nav.goToTab(Routes.PROGRESS)
                     }
                 }
             }
@@ -196,6 +202,7 @@ fun GymApp(repo: GymRepository) {
             ) { backStackEntry ->
                 val date = epochArg(backStackEntry.arguments?.getLong("date") ?: -1L)
                 val vm = viewModel { CalendarViewModel(repo, date) }
+                LaunchedEffect(vm) { backToToday.collect { if (it == Tab.CALENDAR) vm.showToday() } }
                 CalendarScreen(vm, onOpenDay = { nav.goToTab(Routes.day(it, open = true)) })
             }
             composable(
@@ -210,6 +217,7 @@ fun GymApp(repo: GymRepository) {
                 val date = epochArg(args?.getLong("date") ?: -1L)
                 val apply = (args?.getLong("apply") ?: -1L).takeIf { it >= 0 }
                 val vm = viewModel { DayViewModel(repo, date, apply) }
+                LaunchedEffect(vm) { backToToday.collect { if (it == Tab.TODAY) vm.showToday() } }
                 DayScreen(
                     vm,
                     onOpenCalendar = { nav.goToCalendar(it) },

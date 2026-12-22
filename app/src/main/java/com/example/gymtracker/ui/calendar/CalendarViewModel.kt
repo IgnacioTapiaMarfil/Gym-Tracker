@@ -41,6 +41,12 @@ class CalendarViewModel(repo: GymRepository, initialDate: LocalDate) : ViewModel
         selected.value = date
     }
 
+    /** Mes actual con hoy seleccionado. */
+    fun showToday() {
+        month.value = YearMonth.now()
+        selected.value = LocalDate.now()
+    }
+
     fun previousMonth() = showMonth(month.value.minusMonths(1))
     fun nextMonth() = showMonth(month.value.plusMonths(1))
 
