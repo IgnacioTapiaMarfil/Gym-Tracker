@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -16,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,6 +96,11 @@ fun DayScreen(
     var savingTemplate by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmUpdate by rememberSaveable { mutableStateOf(false) }
+    val routineAsked by vm.routineAsked.collectAsStateWithLifecycle()
+    // Día vacío y sin rutina: se pregunta qué rutina hacer (una vez por día).
+    val askRoutine = !ui.loading && exercises.isEmpty() && sheet?.templateId == null && ui.date !in routineAsked
+    // "Nueva rutina": 1 = ¿guardar para otros días?, 2 = nombre y color.
+    var newRoutineStep by rememberSaveable { mutableStateOf(0) }
 
     LaunchedEffect(ui.date, sheet?.id) {
         if (exercises.isNotEmpty()) vm.expandFirstIfNone(exercises)
@@ -126,7 +135,7 @@ fun DayScreen(
                     // Se encoge si el nombre es largo ("Sin entrenamiento").
                     BasicText(
                         when {
-                            sheet != null && exercises.isNotEmpty() -> sheet.name
+                            sheet != null && (exercises.isNotEmpty() || sheet.templateId != null) -> sheet.name
                             ui.loading -> ""
                             else -> "Sin entrenamiento"
                         },
@@ -172,7 +181,7 @@ fun DayScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { confirmUpdate = true }) { Text("Actualizar plantilla") }
+                    TextButton(onClick = { confirmUpdate = true }) { Text("Actualizar rutina") }
                 }
             }
             if (!ui.loading) {
@@ -220,7 +229,7 @@ fun DayScreen(
             title = { Text("¿Actualizar ${linkedTemplate.name}?") },
             text = {
                 Text(
-                    "La plantilla pasará a tener los ejercicios de este día.",
+                    "La rutina pasará a tener los ejercicios de este día.",
                     color = Gym.Muted,
                 )
             },
@@ -237,6 +246,35 @@ fun DayScreen(
             initialColor = sheet.colorArgb,
             onSave = { name, color -> vm.saveAsTemplate(name, color); savingTemplate = false },
             onDismiss = { savingTemplate = false },
+        )
+    }
+
+    if (askRoutine && newRoutineStep == 0) {
+        RoutinePickerDialog(
+            date = ui.date,
+            templates = templates,
+            onPick = { vm.markRoutineAsked(); vm.chooseTemplate(it) },
+            onNew = { vm.markRoutineAsked(); newRoutineStep = 1 },
+            onDismiss = vm::markRoutineAsked,
+        )
+    }
+
+    if (newRoutineStep == 1) {
+        AlertDialog(
+            onDismissRequest = { newRoutineStep = 0 },
+            containerColor = Gym.Surface,
+            title = { Text("¿Guardar esta rutina para otros días?") },
+            confirmButton = { TextButton(onClick = { newRoutineStep = 2 }) { Text("Sí, guardar") } },
+            dismissButton = { TextButton(onClick = { newRoutineStep = 0 }) { Text("Solo hoy") } },
+        )
+    }
+
+    if (newRoutineStep == 2) {
+        SaveTemplateDialog(
+            initialName = "",
+            initialColor = SheetColors.GREY,
+            onSave = { name, color -> vm.startNewRoutine(name, color); newRoutineStep = 0 },
+            onDismiss = { newRoutineStep = 0 },
         )
     }
 
@@ -270,7 +308,7 @@ private fun SaveTemplateDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Gym.Surface,
-        title = { Text("Nueva plantilla") },
+        title = { Text("Nueva rutina") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedTextField(
@@ -303,10 +341,10 @@ private fun TemplateMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        SurfaceButton("Plantilla", { open = true }, icon = GymIcons.Templates, trailingIcon = GymIcons.ChevronDown)
+        SurfaceButton("Rutina", { open = true }, icon = GymIcons.Templates, trailingIcon = GymIcons.ChevronDown)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Gym.Surface) {
             if (templates.isEmpty()) {
-                DropdownMenuItem(text = { Text("Sin plantillas", color = Gym.Muted) }, onClick = {}, enabled = false)
+                DropdownMenuItem(text = { Text("Sin rutinas", color = Gym.Muted) }, onClick = {}, enabled = false)
             }
             templates.forEach { t ->
                 DropdownMenuItem(
@@ -328,17 +366,77 @@ private fun TemplateMenu(
             }
             HorizontalDivider(color = Gym.Line)
             DropdownMenuItem(
-                text = { Text("Guardar día como plantilla") },
+                text = { Text("Guardar día como rutina") },
                 enabled = canSaveDay,
                 onClick = { open = false; onSaveDay() },
             )
             // Solo si el día no coincide con su plantilla.
             if (linkedTemplate != null) {
                 DropdownMenuItem(
-                    text = { Text("Actualizar plantilla «${linkedTemplate.name}»") },
+                    text = { Text("Actualizar rutina «${linkedTemplate.name}»") },
                     onClick = { open = false; onUpdateTemplate() },
                 )
             }
         }
     }
+}
+
+/** "¿Qué rutina vas a hacer hoy?" (o "el martes 23"): las rutinas guardadas y, debajo, "Nueva rutina". */
+@Composable
+private fun RoutinePickerDialog(
+    date: LocalDate,
+    templates: List<Sheet>,
+    onPick: (Sheet) -> Unit,
+    onNew: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Gym.Surface,
+        title = {
+            val day = if (date == LocalDate.now()) "hoy" else "el " + dayShort(date).replaceFirstChar { it.lowercase() }
+            Text("¿Qué rutina vas a hacer $day?")
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                templates.forEach { t ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onPick(t) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ColorBar(t.colorArgb, width = 8.dp, height = 32.dp)
+                        Column {
+                            Text(t.name.ifBlank { "Sin nombre" }, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                exerciseSummary(t.exercises.map { it.name }),
+                                color = Gym.Muted,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (templates.isNotEmpty()) HorizontalDivider(color = Gym.Line, modifier = Modifier.padding(vertical = 4.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onNew)
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(GymIcons.Plus, contentDescription = null, tint = Gym.Text, modifier = Modifier.size(20.dp))
+                    Text("Nueva rutina", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        confirmButton = {},
+    )
 }

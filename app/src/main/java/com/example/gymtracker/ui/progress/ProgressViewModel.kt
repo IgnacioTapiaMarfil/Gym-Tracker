@@ -117,7 +117,7 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
                     resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("sin acceso")
                 }
                 val sheets = withContext(Dispatchers.Default) { GymCsv.read(GymCsv.decode(bytes)) }
-                if (sheets.isEmpty()) ImportState.Error("El archivo no tiene ningún día ni plantilla")
+                if (sheets.isEmpty()) ImportState.Error("El archivo no tiene ningún día ni rutina")
                 else ImportState.Confirm(sheets)
             } catch (e: ImportException) {
                 ImportState.Error(e.message ?: "El archivo no es válido")

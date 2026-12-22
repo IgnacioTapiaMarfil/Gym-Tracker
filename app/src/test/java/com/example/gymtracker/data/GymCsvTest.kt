@@ -51,6 +51,7 @@ class GymCsvTest {
         val sheets = GymCsv.read(text)
         assertEquals(LocalDate.of(2026, 12, 21), sheets[0].date)
         assertEquals(listOf(WorkSet(0, 8, 77.5, true), WorkSet(0, 8, 77.5, false)), sheets[0].exercises[0].sets)
+        assertTrue(sheets[1].isTemplate) // "Plantilla": archivo de antes de llamarlas rutinas
         assertEquals(SheetColors.GREY, sheets[1].colorArgb)
         assertEquals(40, sheets[1].exercises[0].minutes)
         assertTrue(sheets[1].exercises[0].isCardio)

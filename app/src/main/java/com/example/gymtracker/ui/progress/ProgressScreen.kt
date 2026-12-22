@@ -165,7 +165,7 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (String) -> Unit) {
 
     when (val state = importState) {
         is ImportState.Confirm -> ConfirmDialog(
-            title = "¿Importar ${daysText(state.days)} y ${if (state.templates == 1) "1 plantilla" else "${state.templates} plantillas"}?",
+            title = "¿Importar ${daysText(state.days)} y ${if (state.templates == 1) "1 rutina" else "${state.templates} rutinas"}?",
             text = "Se sustituirá todo lo que hay en la app.",
             confirmLabel = "Importar",
             onConfirm = vm::confirmImport,

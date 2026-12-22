@@ -130,7 +130,7 @@ fun ColorBar(color: Long, modifier: Modifier = Modifier, width: Dp = 10.dp, heig
 enum class Tab(val label: String, val icon: ImageVector) {
     CALENDAR("Calendario", GymIcons.Calendar),
     TODAY("Hoy", GymIcons.Today),
-    TEMPLATES("Plantillas", GymIcons.Templates),
+    TEMPLATES("Rutinas", GymIcons.Templates),
     PROGRESS("Progreso", GymIcons.Progress),
 }
 

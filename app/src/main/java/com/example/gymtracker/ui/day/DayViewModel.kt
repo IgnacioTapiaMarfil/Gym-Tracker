@@ -56,6 +56,23 @@ class DayViewModel(
     private val _pendingTemplate = MutableStateFlow<Sheet?>(null)
     val pendingTemplate: StateFlow<Sheet?> = _pendingTemplate.asStateFlow()
 
+    /**
+     * Días vacíos en los que ya se ha contestado o cerrado "¿Qué rutina vas a hacer hoy?".
+     * Si se llega desde "Usar", ese día ya tiene rutina y no se pregunta.
+     */
+    private val _routineAsked = MutableStateFlow(if (templateToApply != null) setOf(initialDate) else emptySet())
+    val routineAsked: StateFlow<Set<LocalDate>> = _routineAsked.asStateFlow()
+
+    fun markRoutineAsked() = _routineAsked.update { it + date.value }
+
+    /** "Nueva rutina" → "Sí, guardar": crea la rutina vacía y el día queda unido a ella. */
+    fun startNewRoutine(name: String, color: Long) {
+        viewModelScope.launch {
+            repo.ensureDaySheet(date.value)
+            repo.saveDayAsTemplate(date.value, name, color)
+        }
+    }
+
     init {
         // Viene de "Usar" en Plantillas.
         if (templateToApply != null) {

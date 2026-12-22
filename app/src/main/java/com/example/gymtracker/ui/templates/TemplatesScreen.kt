@@ -70,7 +70,7 @@ fun TemplatesScreen(vm: TemplatesViewModel, onOpen: (Long) -> Unit, onUse: (Long
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
-            Text("Plantillas", style = GymText.Display)
+            Text("Rutinas", style = GymText.Display)
         }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             items(templates.orEmpty(), key = { it.id }) { t ->
@@ -78,7 +78,7 @@ fun TemplatesScreen(vm: TemplatesViewModel, onOpen: (Long) -> Unit, onUse: (Long
             }
         }
         PrimaryButton(
-            "Nueva plantilla",
+            "Nueva rutina",
             { vm.create(onOpen) },
             Modifier
                 .fillMaxWidth()
@@ -149,7 +149,7 @@ fun TemplateEditorScreen(
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(GymIcons.ArrowLeft, "Volver", onBack)
             Spacer(Modifier.weight(1f))
-            IconBtn(GymIcons.Trash, "Eliminar plantilla", { confirmDelete = true }, tint = Gym.Muted)
+            IconBtn(GymIcons.Trash, "Eliminar rutina", { confirmDelete = true }, tint = Gym.Muted)
         }
         Column(
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
@@ -168,7 +168,7 @@ fun TemplateEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(nameFocus)
-                    .semantics { contentDescription = "Nombre de la plantilla" },
+                    .semantics { contentDescription = "Nombre de la rutina" },
                 decorationBox = { inner ->
                     Box {
                         if (name.text.isEmpty()) Text("Nombre", style = GymText.Display, color = Gym.Faint)
@@ -205,7 +205,7 @@ fun TemplateEditorScreen(
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "¿Eliminar ${s.name.ifBlank { "esta plantilla" }}?",
+            title = "¿Eliminar ${s.name.ifBlank { "esta rutina" }}?",
             confirmLabel = "Eliminar",
             onConfirm = { confirmDelete = false; vm.delete(onBack) },
             onDismiss = { confirmDelete = false },

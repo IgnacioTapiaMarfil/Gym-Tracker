@@ -103,7 +103,7 @@ class GymRepository(private val db: GymDatabase) {
      */
     suspend fun saveDayAsTemplate(date: LocalDate, name: String, color: Long): Long? = db.withTransaction {
         val day = dao.getDaySheet(date.toEpochDay())?.let { dao.getSheet(it.id) } ?: return@withTransaction null
-        val finalName = name.trim().ifEmpty { "Nueva plantilla" }
+        val finalName = name.trim().ifEmpty { "Nueva rutina" }
         val id = dao.insertSheet(
             SheetEntity(kind = SheetKind.TEMPLATE, date = null, name = finalName, colorArgb = color),
         )
@@ -167,7 +167,7 @@ class GymRepository(private val db: GymDatabase) {
             SheetEntity(
                 kind = SheetKind.TEMPLATE,
                 date = null,
-                name = "Nueva plantilla",
+                name = "Nueva rutina",
                 colorArgb = SheetColors.all[count % SheetColors.all.size],
             ),
         )

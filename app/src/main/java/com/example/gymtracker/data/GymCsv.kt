@@ -48,7 +48,7 @@ object GymCsv {
     private val REQUIRED = listOf(SHEET, TYPE, DATE, NAME, EX_NUMBER, EXERCISE, SET_NUMBER, REPS, WEIGHT)
 
     private const val DAY = "Día"
-    private const val TEMPLATE = "Plantilla"
+    private const val TEMPLATE = "Rutina"
     private const val STRENGTH = "Fuerza"
     private const val CARDIO = "Cardio"
     private const val YES = "Sí"
@@ -172,7 +172,7 @@ object GymCsv {
             val sheet = sheets.getOrPut(sheetNumber) {
                 val isTemplate = when (searchKey(cell(TYPE))) {
                     "dia" -> false
-                    "plantilla" -> true
+                    "rutina", "plantilla" -> true // "Plantilla": archivos exportados antes del cambio de nombre
                     else -> fail("«${cell(TYPE)}» en «$TYPE» debería ser «$DAY» o «$TEMPLATE».")
                 }
                 val date = if (isTemplate) null else parseDate(cell(DATE)) ?: fail("«${cell(DATE)}» no es una fecha válida.")
