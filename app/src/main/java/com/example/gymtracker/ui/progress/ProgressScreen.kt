@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -84,6 +86,7 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (name: String, gear: St
     val importState by vm.import.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var yearPicker by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) vm.export(context.contentResolver, uri)
@@ -117,13 +120,24 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (name: String, gear: St
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconBtn(GymIcons.ChevronLeft, "Periodo anterior", vm::previousPeriod)
-                Text(
-                    periodTitle(u.period),
-                    style = GymText.Title,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
+                IconBtn(
+                    GymIcons.ChevronLeft,
+                    "Periodo anterior",
+                    vm::previousPeriod,
+                    tint = if (u.canGoPrevious) Gym.Text else Gym.Line,
                 )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    val year = u.period as? Period.Year
+                    Text(
+                        periodTitle(u.period),
+                        style = GymText.Title,
+                        textAlign = TextAlign.Center,
+                        modifier = if (year == null) Modifier else Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = "Elegir año") { yearPicker = true }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
                 IconBtn(
                     GymIcons.ChevronRight,
                     "Periodo siguiente",
@@ -165,6 +179,15 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (name: String, gear: St
         }
     }
 
+    val pickedYear = (ui?.period as? Period.Year)?.year
+    if (yearPicker && pickedYear != null) {
+        YearPickerDialog(
+            selected = pickedYear,
+            onPick = { vm.setYear(it); yearPicker = false },
+            onDismiss = { yearPicker = false },
+        )
+    }
+
     when (val state = importState) {
         is ImportState.Confirm -> ConfirmDialog(
             title = "¿Importar ${daysText(state.days)} y ${if (state.templates == 1) "1 rutina" else "${state.templates} rutinas"}?",
@@ -194,6 +217,41 @@ private fun emptyText(period: Period): String = when (period) {
     is Period.Month -> "Sin entrenamientos en ${monthName(period.month)}"
     is Period.Year -> "Sin entrenamientos en ${period.year}"
     Period.All -> "Sin entrenamientos todavía"
+}
+
+/** Lista de años, del actual a [MIN_YEAR], abierta en el año que se está viendo. */
+@Composable
+private fun YearPickerDialog(selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val years = remember { (LocalDate.now().year downTo MIN_YEAR).toList() }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (years.indexOf(selected) - 2).coerceAtLeast(0),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Gym.Surface,
+        title = { Text("Año") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 320.dp), state = listState) {
+                items(years) { year ->
+                    val isSelected = year == selected
+                    Text(
+                        year.toString(),
+                        style = GymText.Number.copy(fontSize = 22.sp, lineHeight = 26.sp),
+                        color = if (isSelected) Gym.Text else Gym.Muted,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isSelected) Gym.Line else Color.Transparent)
+                            .clickable { onPick(year) }
+                            .padding(vertical = 10.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+    )
 }
 
 @Composable

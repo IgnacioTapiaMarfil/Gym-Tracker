@@ -35,9 +35,14 @@ val Period.mode: PeriodMode
         Period.All -> PeriodMode.ALL
     }
 
+/** No se retrocede antes de este año (ni de enero de este año en la vista de mes). */
+const val MIN_YEAR = 2000
+
 data class ProgressUi(
     val period: Period,
     val summary: PeriodSummary,
+    /** No se retrocede antes de [MIN_YEAR]. */
+    val canGoPrevious: Boolean,
     /** No se avanza más allá del mes o año actual. */
     val canGoNext: Boolean,
 )
@@ -55,7 +60,7 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
     private val period = MutableStateFlow<Period>(Period.Month(YearMonth.now()))
 
     val ui: StateFlow<ProgressUi?> = combine(period, repo.observeAllDays()) { p, days ->
-        ProgressUi(p, summarize(days, p), canGoNext(p))
+        ProgressUi(p, summarize(days, p), canGoPrevious(p), canGoNext(p))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _import = MutableStateFlow<ImportState?>(null)
@@ -73,7 +78,17 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
         }
     }
 
-    fun previousPeriod() = period.update { it.previous() ?: it }
+    fun previousPeriod() = period.update { if (canGoPrevious(it)) it.previous() ?: it else it }
+
+    fun setYear(year: Int) {
+        period.value = Period.Year(year.coerceIn(MIN_YEAR, LocalDate.now().year))
+    }
+
+    private fun canGoPrevious(p: Period): Boolean = when (p) {
+        is Period.Month -> p.month > YearMonth.of(MIN_YEAR, 1)
+        is Period.Year -> p.year > MIN_YEAR
+        Period.All -> false
+    }
 
     fun nextPeriod() = period.update {
         if (!canGoNext(it)) it

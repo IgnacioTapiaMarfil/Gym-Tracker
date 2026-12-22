@@ -112,6 +112,10 @@ class DayViewModel(
         }
     }
 
+    fun editDay(name: String, color: Long) {
+        viewModelScope.launch { repo.editDay(date.value, name, color) }
+    }
+
     override suspend fun sheetIdForWrite(): Long = repo.ensureDaySheet(date.value)
 
     override suspend fun lastTimeFor(exercise: Exercise, setIndex: Int): WorkSet? =

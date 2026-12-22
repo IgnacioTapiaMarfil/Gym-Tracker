@@ -102,21 +102,60 @@ fun DayScreen(
     val askRoutine = !ui.loading && exercises.isEmpty() && sheet?.templateId == null && ui.date !in routineAsked
     // "Nueva rutina": 1 = ¿guardar para otros días?, 2 = nombre y color.
     var newRoutineStep by rememberSaveable { mutableStateOf(0) }
+    // El día enseña su propio nombre (si tiene ejercicios o rutina) y se puede cambiar, junto con su color.
+    val canEditDay = sheet != null && (exercises.isNotEmpty() || sheet.templateId != null)
+    var editingDay by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(ui.date, sheet?.id) {
         if (exercises.isNotEmpty()) vm.expandFirstIfNone(exercises)
     }
 
     Column(Modifier.fillMaxSize()) {
-        // Cabecera: día anterior / fecha / día siguiente
+        // Cabecera: nombre del día con Rutina y papelera; debajo, día anterior / fecha / día siguiente
         Column(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    // Se encoge si el nombre es largo ("Sin entrenamiento").
+                    BasicText(
+                        when {
+                            canEditDay -> sheet!!.name
+                            ui.loading -> ""
+                            else -> "Sin entrenamiento"
+                        },
+                        style = GymText.Display.copy(color = Gym.Text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 44.sp),
+                        modifier = if (!canEditDay) Modifier else Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = "Cambiar nombre y color del día", role = Role.Button) { editingDay = true },
+                    )
+                    Text(
+                        if (exercises.isEmpty()) ""
+                        else "${sheet!!.doneSets}/${sheet.allSets.size} series",
+                        color = Gym.Muted,
+                        maxLines = 1,
+                    )
+                }
+                TemplateMenu(
+                    templates = templates,
+                    canSaveDay = exercises.isNotEmpty(),
+                    linkedTemplate = linkedTemplate?.takeIf { canUpdate },
+                    canEditDay = canEditDay,
+                    onPick = vm::chooseTemplate,
+                    onEditDay = { editingDay = true },
+                    onSaveDay = { savingTemplate = true },
+                    onUpdateTemplate = { confirmUpdate = true },
+                )
+                if (sheet != null && (exercises.isNotEmpty() || sheet.note.isNotBlank())) {
+                    IconBtn(GymIcons.Trash, "Borrar el día", { confirmDelete = true }, tint = Gym.Faint, boxSize = 32.dp, iconSize = 17.dp)
+                }
+            }
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 0.dp),
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -130,39 +169,6 @@ fun DayScreen(
                         .padding(11.dp),
                 )
                 IconBtn(GymIcons.ChevronRight, "Día siguiente", vm::nextDay)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    // Se encoge si el nombre es largo ("Sin entrenamiento").
-                    BasicText(
-                        when {
-                            sheet != null && (exercises.isNotEmpty() || sheet.templateId != null) -> sheet.name
-                            ui.loading -> ""
-                            else -> "Sin entrenamiento"
-                        },
-                        style = GymText.Display.copy(color = Gym.Text),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 44.sp),
-                    )
-                    Text(
-                        if (exercises.isEmpty()) ""
-                        else "${sheet!!.doneSets}/${sheet.allSets.size} series",
-                        color = Gym.Muted,
-                        maxLines = 1,
-                    )
-                }
-                TemplateMenu(
-                    templates = templates,
-                    canSaveDay = exercises.isNotEmpty(),
-                    linkedTemplate = linkedTemplate?.takeIf { canUpdate },
-                    onPick = vm::chooseTemplate,
-                    onSaveDay = { savingTemplate = true },
-                    onUpdateTemplate = { confirmUpdate = true },
-                )
-                if (sheet != null && (exercises.isNotEmpty() || sheet.note.isNotBlank())) {
-                    IconBtn(GymIcons.Trash, "Borrar el día", { confirmDelete = true }, tint = Gym.Faint, boxSize = 32.dp, iconSize = 17.dp)
-                }
             }
             // Aviso en el propio día cuando no coincide con su plantilla.
             if (canUpdate && linkedTemplate != null) {
@@ -241,6 +247,16 @@ fun DayScreen(
         )
     }
 
+    if (editingDay && canEditDay) {
+        NameColorDialog(
+            title = "Este día",
+            initialName = sheet!!.name,
+            initialColor = sheet.colorArgb,
+            onSave = { name, color -> vm.editDay(name, color); editingDay = false },
+            onDismiss = { editingDay = false },
+        )
+    }
+
     if (savingTemplate && sheet != null) {
         SaveTemplateDialog(
             initialName = sheet.name,
@@ -304,12 +320,30 @@ private fun SaveTemplateDialog(
     onSave: (String, Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName.takeUnless { it == "Entrenamiento" }.orEmpty()) }
-    var color by rememberSaveable { mutableStateOf(if (initialColor == SheetColors.GREY) SheetColors.RED else initialColor) }
+    NameColorDialog(
+        title = "Nueva rutina",
+        initialName = initialName.takeUnless { it == "Entrenamiento" }.orEmpty(),
+        initialColor = if (initialColor == SheetColors.GREY) SheetColors.RED else initialColor,
+        onSave = onSave,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Nombre y color, para una rutina nueva o para un día concreto. */
+@Composable
+private fun NameColorDialog(
+    title: String,
+    initialName: String,
+    initialColor: Long,
+    onSave: (String, Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var color by rememberSaveable { mutableStateOf(initialColor) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Gym.Surface,
-        title = { Text("Nueva rutina") },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedTextField(
@@ -336,7 +370,9 @@ private fun TemplateMenu(
     templates: List<Sheet>,
     canSaveDay: Boolean,
     linkedTemplate: Sheet?,
+    canEditDay: Boolean,
     onPick: (Sheet) -> Unit,
+    onEditDay: () -> Unit,
     onSaveDay: () -> Unit,
     onUpdateTemplate: () -> Unit,
 ) {
@@ -366,6 +402,11 @@ private fun TemplateMenu(
                 )
             }
             HorizontalDivider(color = Gym.Line)
+            DropdownMenuItem(
+                text = { Text("Nombre y color del día") },
+                enabled = canEditDay,
+                onClick = { open = false; onEditDay() },
+            )
             DropdownMenuItem(
                 text = { Text("Guardar día como rutina") },
                 enabled = canSaveDay,

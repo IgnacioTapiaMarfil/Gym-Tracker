@@ -177,6 +177,13 @@ class GymRepository(private val db: GymDatabase) {
     suspend fun renameSheet(id: Long, name: String) = dao.renameSheet(id, name)
     suspend fun recolorSheet(id: Long, color: Long) = dao.recolorSheet(id, color)
 
+    /** Nombre y color de un día concreto; su rutina no cambia. */
+    suspend fun editDay(date: LocalDate, name: String, color: Long) = db.withTransaction {
+        val id = ensureDaySheet(date)
+        dao.renameSheet(id, name.trim())
+        dao.recolorSheet(id, color)
+    }
+
     suspend fun setSheetNote(id: Long, note: String) = dao.setSheetNote(id, note.trim())
 
     suspend fun deleteSheet(id: Long) = db.withTransaction {
