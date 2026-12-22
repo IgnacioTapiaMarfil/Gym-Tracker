@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.gymtracker.data.exerciseKey
+import com.example.gymtracker.data.exerciseLabel
 import com.example.gymtracker.data.Change
 import com.example.gymtracker.data.ExerciseSummary
 import com.example.gymtracker.data.Period
@@ -77,7 +79,7 @@ private fun comparisonFor(period: Period): Comparison = when (period) {
 
 /** Resumen de lo entrenado en un mes, un año o desde siempre, con exportar e importar en el menú ⋮. */
 @Composable
-fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (String) -> Unit) {
+fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (name: String, gear: String) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val importState by vm.import.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -156,8 +158,8 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (String) -> Unit) {
                         modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
                     )
                 }
-                items(u.summary.exercises, key = { it.name.lowercase() }) { e ->
-                    ExerciseSummaryRow(e, comparison) { onOpenHistory(e.name) }
+                items(u.summary.exercises, key = { exerciseKey(it.name, it.gear) }) { e ->
+                    ExerciseSummaryRow(e, comparison) { onOpenHistory(e.name, e.gear) }
                 }
             }
         }
@@ -293,13 +295,13 @@ private fun ExerciseSummaryRow(e: ExerciseSummary, comparison: Comparison, onCli
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = "Ver el historial de ${e.name}", onClick = onClick)
+                .clickable(onClickLabel = "Ver el historial de ${exerciseLabel(e.name, e.gear)}", onClick = onClick)
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(e.name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(exerciseLabel(e.name, e.gear), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(detail, color = Gym.Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {

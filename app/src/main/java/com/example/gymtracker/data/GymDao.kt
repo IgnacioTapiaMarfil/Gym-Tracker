@@ -69,29 +69,29 @@ interface GymDao {
     @Query("SELECT * FROM sets WHERE exerciseId = :exerciseId ORDER BY position, id")
     suspend fun setsOf(exerciseId: Long): List<SetEntity>
 
-    /** El mismo ejercicio en el último día anterior a [date] (para mostrar "La última vez"). */
+    /** El mismo ejercicio (nombre y material) en el último día anterior a [date] (para mostrar "La última vez"). */
     @Query(
         """
         SELECT e.id FROM exercises e
         JOIN sheets s ON e.sheetId = s.id
-        WHERE s.kind = 0 AND s.date < :date AND e.name = :name COLLATE NOCASE
+        WHERE s.kind = 0 AND s.date < :date AND e.name = :name COLLATE NOCASE AND e.gear = :gear
         ORDER BY s.date DESC, e.position
         LIMIT 1
         """,
     )
-    suspend fun lastExerciseBefore(name: String, date: Long): Long?
+    suspend fun lastExerciseBefore(name: String, gear: String, date: Long): Long?
 
     /** La nota más reciente que tuvo este ejercicio en un día anterior a [date]. */
     @Query(
         """
         SELECT e.note AS note, s.date AS date FROM exercises e
         JOIN sheets s ON e.sheetId = s.id
-        WHERE s.kind = 0 AND s.date < :date AND e.name = :name COLLATE NOCASE AND TRIM(e.note) != ''
+        WHERE s.kind = 0 AND s.date < :date AND e.name = :name COLLATE NOCASE AND e.gear = :gear AND TRIM(e.note) != ''
         ORDER BY s.date DESC, e.position
         LIMIT 1
         """,
     )
-    suspend fun lastNoteBefore(name: String, date: Long): PastNoteRow?
+    suspend fun lastNoteBefore(name: String, gear: String, date: Long): PastNoteRow?
 
     // --- Hojas ---
 

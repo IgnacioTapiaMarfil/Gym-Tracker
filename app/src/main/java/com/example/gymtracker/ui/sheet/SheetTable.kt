@@ -62,7 +62,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -422,7 +425,9 @@ fun ExerciseDialog(
     }
     var gear by rememberSaveable { mutableStateOf(initialGear.ifBlank { Gear.BARBELL }) }
     var kind by rememberSaveable { mutableIntStateOf(initialKind) }
-    val matches = remember(name.text, suggestions) { matchSuggestions(name.text, suggestions) }
+    val matches = remember(name.text, suggestions, gear, kind) {
+        matchSuggestions(name.text, suggestions, gear = if (kind == ExerciseKind.CARDIO) "" else gear)
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
@@ -469,12 +474,17 @@ fun ExerciseDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text(s.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    // "Press de hombro | Mancuernas": el mismo nombre con otro material es otro ejercicio.
                                     Text(
-                                        if (s.kind == ExerciseKind.CARDIO) "Cardio" else s.gear,
-                                        color = Gym.Muted,
-                                        fontSize = 14.sp,
+                                        buildAnnotatedString {
+                                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(s.name) }
+                                            withStyle(SpanStyle(color = Gym.Muted)) {
+                                                append(" | " + if (s.kind == ExerciseKind.CARDIO) "Cardio" else s.gear)
+                                            }
+                                        },
+                                        Modifier.weight(1f),
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -598,7 +608,7 @@ fun SheetExerciseList(
     expanded: Set<Long>,
     showChecks: Boolean,
     vm: SheetEditorViewModel,
-    onOpenHistory: (String) -> Unit,
+    onOpenHistory: (name: String, gear: String) -> Unit,
     modifier: Modifier = Modifier,
     emptyContent: (@Composable () -> Unit)? = null,
 ) {
@@ -691,7 +701,7 @@ fun SheetExerciseList(
                     onAddSet = { vm.addSet(ex.id) },
                     onEditNote = { noteFor = ex },
                     onEdit = { dialog = ExerciseDialogState.Edit(ex) },
-                    onHistory = { onOpenHistory(ex.name) },
+                    onHistory = { onOpenHistory(ex.name, ex.gear) },
                     onDelete = { toDelete = ex },
                 )
             }

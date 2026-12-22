@@ -43,6 +43,7 @@ import com.example.gymtracker.data.Exercise
 import com.example.gymtracker.data.Sheet
 import com.example.gymtracker.data.SheetColors
 import com.example.gymtracker.data.exerciseKey
+import com.example.gymtracker.data.nameKey
 import com.example.gymtracker.ui.templates.ColorPicker
 import com.example.gymtracker.ui.components.ColorBar
 import com.example.gymtracker.ui.components.GymIcons
@@ -63,8 +64,8 @@ import java.time.LocalDate
 private fun templateOf(day: Sheet?, templates: List<Sheet>): Sheet? {
     if (day == null) return null
     day.templateId?.let { id -> templates.firstOrNull { it.id == id }?.let { return it } }
-    val name = exerciseKey(day.name)
-    return templates.firstOrNull { exerciseKey(it.name) == name }
+    val name = nameKey(day.name)
+    return templates.firstOrNull { nameKey(it.name) == name }
 }
 
 /**
@@ -72,7 +73,7 @@ private fun templateOf(day: Sheet?, templates: List<Sheet>): Sheet? {
  * Las series no cuentan: cada día salen de la última vez que hiciste el ejercicio.
  */
 private fun differsFrom(day: Sheet, template: Sheet): Boolean {
-    fun key(e: Exercise) = Triple(exerciseKey(e.name), e.gear, e.kind)
+    fun key(e: Exercise) = exerciseKey(e.name, e.gear) to e.kind
     return day.exercises.map(::key) != template.exercises.map(::key)
 }
 
@@ -81,7 +82,7 @@ private fun differsFrom(day: Sheet, template: Sheet): Boolean {
 fun DayScreen(
     vm: DayViewModel,
     onOpenCalendar: (LocalDate) -> Unit,
-    onOpenHistory: (String) -> Unit,
+    onOpenHistory: (name: String, gear: String) -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val templates by vm.templates.collectAsStateWithLifecycle()

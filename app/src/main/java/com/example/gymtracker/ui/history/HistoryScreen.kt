@@ -43,6 +43,7 @@ import com.example.gymtracker.data.GymRepository
 import com.example.gymtracker.data.MarkKind
 import com.example.gymtracker.data.Session
 import com.example.gymtracker.data.historyOf
+import com.example.gymtracker.data.exerciseLabel
 import com.example.gymtracker.ui.components.GymIcons
 import com.example.gymtracker.ui.components.IconBtn
 import com.example.gymtracker.ui.formatKg
@@ -67,11 +68,11 @@ data class HistoryUi(
     val sessions: List<Session>,
 )
 
-class HistoryViewModel(repo: GymRepository, name: String) : ViewModel() {
+class HistoryViewModel(repo: GymRepository, name: String, gear: String) : ViewModel() {
     val ui: StateFlow<HistoryUi?> = repo.observeAllDays()
         .map { days ->
-            val sessions = historyOf(days, name)
-            HistoryUi(sessions.firstOrNull()?.name ?: name.trim(), sessions)
+            val sessions = historyOf(days, name, gear)
+            HistoryUi(exerciseLabel(sessions.firstOrNull()?.name ?: name, gear), sessions)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

@@ -63,14 +63,14 @@ private object Routes {
     const val TEMPLATES = "templates"
     const val TEMPLATE = "template/{id}?focus={focus}"
     const val PROGRESS = "progress"
-    const val HISTORY = "history?name={name}"
+    const val HISTORY = "history?name={name}&gear={gear}"
 
     fun day(date: LocalDate = LocalDate.now(), apply: Long? = null, open: Boolean = false) =
         "day?date=${date.toEpochDay()}" + (apply?.let { "&apply=$it" } ?: "") + (if (open) "&open=true" else "")
 
     fun calendar(date: LocalDate = LocalDate.now()) = "calendar?date=${date.toEpochDay()}"
     fun template(id: Long, focusName: Boolean = false) = "template/$id?focus=$focusName"
-    fun history(exerciseName: String) = "history?name=${Uri.encode(exerciseName)}"
+    fun history(exerciseName: String, gear: String) = "history?name=${Uri.encode(exerciseName)}&gear=${Uri.encode(gear)}"
 }
 
 /** El calendario es la pantalla de inicio: ir a él limpia el historial y "atrás" sale de la app. */
@@ -159,7 +159,7 @@ fun GymApp(repo: GymRepository) {
         route == Routes.PROGRESS -> Tab.PROGRESS
         else -> null // el historial va a pantalla completa
     }
-    val openHistory: (String) -> Unit = { nav.navigate(Routes.history(it)) }
+    val openHistory: (String, String) -> Unit = { name, gear -> nav.navigate(Routes.history(name, gear)) }
 
     val update = rememberUpdateState()
     var area by remember { mutableStateOf(IntSize.Zero) }
@@ -251,10 +251,14 @@ fun GymApp(repo: GymRepository) {
             }
             composable(
                 Routes.HISTORY,
-                arguments = listOf(navArgument("name") { type = NavType.StringType; defaultValue = "" }),
+                arguments = listOf(
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("gear") { type = NavType.StringType; defaultValue = "" },
+                ),
             ) { backStackEntry ->
                 val name = backStackEntry.arguments?.getString("name").orEmpty()
-                val vm = viewModel { HistoryViewModel(repo, name) }
+                val gear = backStackEntry.arguments?.getString("gear").orEmpty()
+                val vm = viewModel { HistoryViewModel(repo, name, gear) }
                 HistoryScreen(vm, onBack = { nav.popBackStack() })
             }
         }

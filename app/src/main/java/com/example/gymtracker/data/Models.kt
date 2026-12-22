@@ -63,11 +63,19 @@ object Gear {
 /** Minutos con los que empieza un ejercicio de cardio nuevo. */
 const val DEFAULT_CARDIO_MINUTES = 20
 
+/** El nombre sin distinguir mayúsculas ni espacios de más (para reconocer una rutina por su nombre). */
+fun nameKey(name: String): String = name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+
 /**
- * Cómo se reconoce que dos ejercicios son el mismo (para el historial y el resumen):
- * por el nombre, sin distinguir mayúsculas ni espacios de más.
+ * Cómo se reconoce que dos ejercicios son el mismo (para "Última vez", el historial y el resumen):
+ * por el nombre, sin distinguir mayúsculas ni espacios de más, y por el material.
+ * "Press de hombro" con mancuernas y en máquina son dos ejercicios distintos.
  */
-fun exerciseKey(name: String): String = name.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+fun exerciseKey(name: String, gear: String): String = nameKey(name) + "|" + gear.trim()
+
+/** "Press de hombro | Mancuernas"; en cardio o sin material, solo el nombre. */
+fun exerciseLabel(name: String, gear: String): String =
+    if (gear.isBlank()) name.trim() else "${name.trim()} | ${gear.trim()}"
 
 /** Para buscar sin tildes ni mayúsculas: "Jalón" encuentra "jalon". */
 fun searchKey(text: String): String =
@@ -76,14 +84,15 @@ fun searchKey(text: String): String =
 /**
  * Sugerencias para lo escrito en [query]: primero las que empiezan igual, luego las que tienen
  * una palabra que empieza igual y luego el resto; dentro de cada grupo, en el orden de [all]
- * (las más recientes primero). No se sugiere lo que ya está escrito tal cual.
+ * (las más recientes primero). No se sugiere lo que ya está escrito tal cual con el mismo material
+ * ([gear], vacío en cardio): si el nombre existe con otro material, sí sale para poder elegirlo.
  */
-fun matchSuggestions(query: String, all: List<ExerciseSuggestion>, limit: Int = 4): List<ExerciseSuggestion> {
+fun matchSuggestions(query: String, all: List<ExerciseSuggestion>, gear: String? = null, limit: Int = 4): List<ExerciseSuggestion> {
     val q = searchKey(query)
     if (q.isEmpty()) return emptyList()
     return all
         .map { it to searchKey(it.name) }
-        .filter { (_, key) -> q in key && key != q }
+        .filter { (s, key) -> q in key && !(key == q && (gear == null || s.gear == gear)) }
         .sortedBy { (_, key) ->
             when {
                 key.startsWith(q) -> 0

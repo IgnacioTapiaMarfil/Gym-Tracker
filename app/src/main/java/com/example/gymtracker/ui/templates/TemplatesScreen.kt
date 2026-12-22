@@ -126,7 +126,7 @@ fun TemplateEditorScreen(
     vm: TemplateEditorViewModel,
     focusName: Boolean,
     onBack: () -> Unit,
-    onOpenHistory: (String) -> Unit,
+    onOpenHistory: (name: String, gear: String) -> Unit,
 ) {
     val sheet by vm.sheet.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()

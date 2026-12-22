@@ -42,18 +42,28 @@ class ProgressTest {
             day("2026-12-03", strength("press banca ", set(8, 0.0, done = false))), // nada hecho: no cuenta
             day("2026-12-05", strength("Press Banca", set(6, 75.0)), note = "x"),
         )
-        val history = historyOf(days, "PRESS BANCA")
+        val history = historyOf(days, "PRESS BANCA", "Barra")
         assertEquals(listOf(LocalDate.parse("2026-12-05"), LocalDate.parse("2026-12-01")), history.map { it.date })
         assertEquals(listOf(set(8, 60.0)), history.last().sets)
         assertEquals("Press Banca", history.first().name)
     }
 
+
+    @Test
+    fun sameNameWithOtherGearIsAnotherExercise() {
+        val days = listOf(
+            day("2026-12-01", strength("Press de hombro", set(10, 6.0), gear = "Mancuernas")),
+            day("2026-12-03", strength("Press de hombro", set(10, 9.0), gear = "Máquina")),
+        )
+        assertEquals(listOf(6.0), historyOf(days, "press de hombro", "Mancuernas").map { it.mark.value })
+        assertEquals(listOf(9.0), historyOf(days, "Press de hombro", "Máquina").map { it.mark.value })
+    }
     @Test
     fun sameExerciseTwiceInADayIsOneSession() {
         val days = listOf(
             day("2026-12-01", strength("Sentadilla", set(5, 100.0)), strength("Sentadilla", set(3, 110.0), note = "pesada")),
         )
-        val history = historyOf(days, "Sentadilla")
+        val history = historyOf(days, "Sentadilla", "Barra")
         assertEquals(1, history.size)
         assertEquals(Mark(MarkKind.WEIGHT, 110.0, 3), history[0].mark)
         assertEquals("pesada", history[0].note)

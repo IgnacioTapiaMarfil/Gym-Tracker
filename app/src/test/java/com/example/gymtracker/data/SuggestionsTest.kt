@@ -1,6 +1,7 @@
 package com.example.gymtracker.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class SuggestionsTest {
@@ -33,11 +34,19 @@ class SuggestionsTest {
     @Test
     fun emptyQueryOrExactNameGivesNothing() {
         assertEquals(emptyList<String>(), names("  "))
-        assertEquals(emptyList<String>(), names("press banca"))
+        assertEquals(emptyList<String>(), matchSuggestions("press banca", all, gear = "Barra").map { it.name })
     }
 
+
+    @Test
+    fun exactNameWithOtherGearIsStillSuggested() {
+        val both = all + ExerciseSuggestion("Press banca", "Mancuernas", ExerciseKind.STRENGTH)
+        val gears = matchSuggestions("press banca", both, gear = "Barra").map { it.gear }
+        assertEquals(listOf("Mancuernas"), gears)
+    }
     @Test
     fun exerciseKeyIgnoresCaseAndSpaces() {
-        assertEquals(exerciseKey("Press banca"), exerciseKey("  press   BANCA "))
+        assertEquals(exerciseKey("Press banca", "Barra"), exerciseKey("  press   BANCA ", "Barra"))
+        assertNotEquals(exerciseKey("Press banca", "Barra"), exerciseKey("Press banca", "Mancuernas"))
     }
 }

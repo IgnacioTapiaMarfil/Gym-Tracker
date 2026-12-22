@@ -29,11 +29,11 @@ class GymRepository(private val db: GymDatabase) {
     fun observeSheet(id: Long): Flow<Sheet?> =
         dao.observeSheet(id).map { it?.toModel() }
 
-    /** Ejercicios ya usados en días o plantillas, sin repetir nombres; el más reciente primero. */
+    /** Ejercicios ya usados en días o plantillas, sin repetir nombre y material; el más reciente primero. */
     fun observeExerciseSuggestions(): Flow<List<ExerciseSuggestion>> =
         dao.observeExerciseNames().map { rows ->
             rows.filter { it.name.isNotBlank() }
-                .distinctBy { exerciseKey(it.name) }
+                .distinctBy { exerciseKey(it.name, it.gear) }
                 .map { ExerciseSuggestion(it.name.trim(), it.gear, it.kind) }
         }
 
@@ -142,7 +142,7 @@ class GymRepository(private val db: GymDatabase) {
             val newId = dao.insertExercise(
                 e.exercise.copy(id = 0, sheetId = toSheetId, position = position++),
             )
-            val source = fromLastTimeBefore?.let { lastSetsOf(e.exercise.name, e.exercise.kind, it) }
+            val source = fromLastTimeBefore?.let { lastSetsOf(e.exercise.name, e.exercise.gear, e.exercise.kind, it) }
                 ?: e.sets.sortedWith(compareBy({ it.position }, { it.id }))
             dao.insertSets(
                 source.mapIndexed { i, s ->
@@ -153,8 +153,8 @@ class GymRepository(private val db: GymDatabase) {
     }
 
     /** Las series de este ejercicio la última vez que se hizo antes de [beforeEpochDay]; null si nunca. */
-    private suspend fun lastSetsOf(name: String, kind: Int, beforeEpochDay: Long): List<SetEntity>? {
-        val id = dao.lastExerciseBefore(name.trim(), beforeEpochDay) ?: return null
+    private suspend fun lastSetsOf(name: String, gear: String, kind: Int, beforeEpochDay: Long): List<SetEntity>? {
+        val id = dao.lastExerciseBefore(name.trim(), gear, beforeEpochDay) ?: return null
         if (dao.getExercise(id)?.kind != kind) return null
         return dao.setsOf(id).takeIf { it.isNotEmpty() }
     }
@@ -205,7 +205,7 @@ class GymRepository(private val db: GymDatabase) {
         )
         // En un día, la última vez antes de ese día; en una plantilla, la última vez que se hizo.
         val before = dao.getSheet(sheetId)?.sheet?.date ?: Long.MAX_VALUE
-        val last = lastSetsOf(name, kind, before)
+        val last = lastSetsOf(name, gearFor(gear, kind), kind, before)
         if (last == null) {
             dao.insertSet(firstSet(id, gear, kind))
         } else {
@@ -301,16 +301,16 @@ class GymRepository(private val db: GymDatabase) {
     suspend fun deleteSet(setId: Long) = dao.deleteSet(setId)
 
     /** La serie número [setIndex] de este ejercicio la última vez que se hizo antes de [before]. */
-    suspend fun lastTime(exerciseName: String, setIndex: Int, before: LocalDate): WorkSet? {
-        val exerciseId = dao.lastExerciseBefore(exerciseName.trim(), before.toEpochDay()) ?: return null
+    suspend fun lastTime(exerciseName: String, gear: String, setIndex: Int, before: LocalDate): WorkSet? {
+        val exerciseId = dao.lastExerciseBefore(exerciseName.trim(), gear, before.toEpochDay()) ?: return null
         val sets = dao.setsOf(exerciseId)
         val s = sets.getOrNull(setIndex) ?: sets.lastOrNull() ?: return null
         return WorkSet(s.id, s.reps, s.weight, s.done, s.minutes)
     }
 
     /** La última nota que se le puso a este ejercicio en un día anterior a [before]. */
-    suspend fun lastNote(exerciseName: String, before: LocalDate): PastNote? =
-        dao.lastNoteBefore(exerciseName.trim(), before.toEpochDay())
+    suspend fun lastNote(exerciseName: String, gear: String, before: LocalDate): PastNote? =
+        dao.lastNoteBefore(exerciseName.trim(), gear, before.toEpochDay())
             ?.let { PastNote(it.note.trim(), LocalDate.ofEpochDay(it.date)) }
 
     // --- Exportar e importar ---

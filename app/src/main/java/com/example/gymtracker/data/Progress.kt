@@ -36,6 +36,7 @@ data class Session(
     val dayName: String,
     /** El nombre tal como se escribió ese día. */
     val name: String,
+    val gear: String,
     val isCardio: Boolean,
     val sets: List<WorkSet>,
     val note: String,
@@ -44,13 +45,13 @@ data class Session(
 }
 
 /**
- * Cada ejercicio (por [exerciseKey]) con los días en que se hizo, del más antiguo al más reciente.
+ * Cada ejercicio (por [exerciseKey]: nombre y material) con los días en que se hizo, del más antiguo al más reciente.
  * Si un ejercicio aparece dos veces el mismo día, cuenta como una sola vez.
  */
 fun sessionsByExercise(days: List<Sheet>): Map<String, List<Session>> {
     val result = LinkedHashMap<String, MutableList<Session>>()
     for (day in days.filter { !it.isTemplate && it.date != null }.sortedBy { it.date }) {
-        day.exercises.groupBy { exerciseKey(it.name) }.forEach { (key, same) ->
+        day.exercises.groupBy { exerciseKey(it.name, it.gear) }.forEach { (key, same) ->
             val done = same.flatMap { e -> e.sets.filter { it.done } }
             if (done.isEmpty()) return@forEach
             val first = same.first()
@@ -58,6 +59,7 @@ fun sessionsByExercise(days: List<Sheet>): Map<String, List<Session>> {
                 date = day.date!!,
                 dayName = day.name,
                 name = first.name.trim(),
+                gear = first.gear,
                 isCardio = first.isCardio,
                 sets = done,
                 note = same.map { it.note.trim() }.filter { it.isNotEmpty() }.joinToString("\n"),
@@ -67,9 +69,9 @@ fun sessionsByExercise(days: List<Sheet>): Map<String, List<Session>> {
     return result
 }
 
-/** Historial de un ejercicio, del día más reciente al más antiguo. */
-fun historyOf(days: List<Sheet>, name: String): List<Session> =
-    sessionsByExercise(days)[exerciseKey(name)].orEmpty().reversed()
+/** Historial de un ejercicio (nombre y material), del día más reciente al más antiguo. */
+fun historyOf(days: List<Sheet>, name: String, gear: String): List<Session> =
+    sessionsByExercise(days)[exerciseKey(name, gear)].orEmpty().reversed()
 
 sealed interface Period {
     data class Month(val month: YearMonth) : Period
@@ -102,6 +104,7 @@ sealed interface Change {
 
 data class ExerciseSummary(
     val name: String,
+    val gear: String,
     val isCardio: Boolean,
     /** Días en que se hizo. */
     val times: Int,
@@ -149,6 +152,7 @@ fun summarize(days: List<Sheet>, period: Period): PeriodSummary {
         val latest = inPeriod.last()
         ExerciseSummary(
             name = latest.name,
+            gear = latest.gear,
             isCardio = latest.isCardio,
             times = inPeriod.size,
             sets = if (latest.isCardio) 0 else inPeriod.sumOf { it.sets.size },

@@ -45,10 +45,10 @@ class DayViewModel(
 
     /** Se vuelve a buscar solo cuando cambia el día o sus ejercicios, no al marcar series. */
     override val pastNotes: StateFlow<Map<Long, PastNote>> = ui
-        .map { u -> u.date to u.sheet?.exercises.orEmpty().map { it.id to it.name } }
+        .map { u -> u.date to u.sheet?.exercises.orEmpty().map { Triple(it.id, it.name, it.gear) } }
         .distinctUntilChanged()
         .mapLatest { (d, exercises) ->
-            exercises.mapNotNull { (id, name) -> repo.lastNote(name, before = d)?.let { id to it } }.toMap()
+            exercises.mapNotNull { (id, name, gear) -> repo.lastNote(name, gear, before = d)?.let { id to it } }.toMap()
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -115,7 +115,7 @@ class DayViewModel(
     override suspend fun sheetIdForWrite(): Long = repo.ensureDaySheet(date.value)
 
     override suspend fun lastTimeFor(exercise: Exercise, setIndex: Int): WorkSet? =
-        repo.lastTime(exercise.name, setIndex, before = date.value)
+        repo.lastTime(exercise.name, exercise.gear, setIndex, before = date.value)
 
     fun updateTemplateFromDay(templateId: Long) {
         viewModelScope.launch { repo.updateTemplateFromDay(date.value, templateId) }
