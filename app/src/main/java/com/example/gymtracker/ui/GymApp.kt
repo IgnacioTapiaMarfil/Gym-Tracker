@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import com.example.gymtracker.data.GymRepository
 import com.example.gymtracker.ui.calendar.CalendarScreen
 import com.example.gymtracker.ui.calendar.CalendarViewModel
 import com.example.gymtracker.ui.components.GymBottomBar
+import com.example.gymtracker.update.UpdateBar
 import com.example.gymtracker.ui.components.Tab
 import com.example.gymtracker.ui.day.DayScreen
 import com.example.gymtracker.ui.day.DayViewModel
@@ -152,7 +154,8 @@ fun GymApp(repo: GymRepository) {
         containerColor = Gym.Background,
         contentColor = Gym.Text,
         bottomBar = {
-            if (tab != null) {
+            if (tab != null) Column {
+                UpdateBar()
                 GymBottomBar(tab) { selected ->
                     when (selected) {
                         Tab.CALENDAR -> nav.goToCalendar()

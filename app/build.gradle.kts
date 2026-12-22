@@ -11,21 +11,45 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.gymtracker"
+        // Identificador en Android y Play Store. No se puede cambiar una vez publicada.
+        // (El paquete del código, namespace, sigue siendo com.example.gymtracker: no afecta a nada.)
+        applicationId = "com.tdev.gymtracker"
         // 26 (Android 8.0) para poder usar java.time (fechas) sin desugaring.
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // En GitHub Actions la versión sube sola con cada compilación (GITHUB_RUN_NUMBER).
+        // Empieza en 100 para quedar por encima de las instaladas a mano (versión 1).
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = if (run != null) 100 + run else 1
+        versionName = if (run != null) "1.$run" else "1.0-local"
+
+        // Repositorio donde la app busca actualizaciones ("dueño/nombre"). Vacío fuera de GitHub Actions:
+        // así las versiones compiladas a mano no buscan actualizaciones.
+        buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Llave fija para que cada versión se instale encima de la anterior.
+    // La llave no está en el repositorio: GitHub Actions la recibe como secreto.
+    val keystore = System.getenv("KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = keystore
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "gymtracker"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+            // Sin R8: con la optimización la app se cerraba al arrancar (IllegalAccessError en kotlin.collections).
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
@@ -35,6 +59,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
