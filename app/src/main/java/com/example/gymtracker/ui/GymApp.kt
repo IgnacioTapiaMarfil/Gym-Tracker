@@ -144,9 +144,9 @@ fun GymApp(repo: GymRepository) {
     val tab = when {
         route == null || route.startsWith("calendar") -> Tab.CALENDAR
         route.startsWith("day") -> Tab.TODAY
-        route == Routes.TEMPLATES -> Tab.TEMPLATES
+        route == Routes.TEMPLATES || route == Routes.TEMPLATE -> Tab.TEMPLATES
         route == Routes.PROGRESS -> Tab.PROGRESS
-        else -> null // el editor de plantillas y el historial van a pantalla completa
+        else -> null // el historial va a pantalla completa
     }
     val openHistory: (String) -> Unit = { nav.navigate(Routes.history(it)) }
 
