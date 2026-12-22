@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,11 +50,11 @@ fun platesPerSide(totalKg: Double, barKg: Double = BAR_KG): List<Plate> {
     return out
 }
 
-/** "Barra de 20 kg y 25 + 5 por lado" */
+/** "Barra + 25 + 5 por lado" */
 fun plateDescription(totalKg: Double): String = when {
-    totalKg < BAR_KG -> "Menos que la barra de 20 kg"
-    totalKg == BAR_KG -> "Solo la barra de 20 kg"
-    else -> "Barra de 20 kg y " + platesPerSide(totalKg).joinToString(" + ") { formatKg(it.kg) } + " por lado"
+    totalKg < BAR_KG -> "Menos que la barra"
+    totalKg == BAR_KG -> "Solo barra"
+    else -> "Barra + " + platesPerSide(totalKg).joinToString(" + ") { formatKg(it.kg) } + " por lado"
 }
 
 /** Mini dibujo de los discos de un lado, junto al nombre del ejercicio. */
@@ -84,7 +85,8 @@ fun PlatesMini(kg: Double, modifier: Modifier = Modifier) {
 @Composable
 fun Barbell(kg: Double, modifier: Modifier = Modifier) {
     val plates = platesPerSide(kg).take(6)
-    Canvas(modifier.clearAndSetSemantics { }) {
+    val bump = rememberBump(kg)
+    Canvas(modifier.clearAndSetSemantics { }.graphicsLayer { scaleY = bump.value; scaleX = 2f - bump.value }) {
         val cy = size.height / 2
         val barH = 10.dp.toPx()
         drawRoundRect(

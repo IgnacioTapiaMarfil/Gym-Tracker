@@ -197,11 +197,6 @@ fun GymApp(repo: GymRepository) {
                 DayScreen(
                     vm,
                     onOpenCalendar = { nav.goToCalendar(it) },
-                    onTemplateSaved = { id ->
-                        // Lleva a Plantillas con el editor de la nueva abierto encima, para ponerle nombre y color.
-                        nav.goToTab(Routes.TEMPLATES)
-                        nav.navigate(Routes.template(id, focusName = true))
-                    },
                     onOpenHistory = openHistory,
                 )
             }

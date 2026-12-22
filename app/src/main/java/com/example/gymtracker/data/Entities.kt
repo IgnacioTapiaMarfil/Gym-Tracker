@@ -39,6 +39,10 @@ data class SheetEntity(
     val colorArgb: Long,
     /** Nota del día o de la plantilla. */
     @ColumnInfo(defaultValue = "") val note: String = "",
+    /**
+     * Versión 3. En un día: la plantilla que se cargó en él o que se creó a partir de él.
+     */
+    val templateId: Long? = null,
 )
 
 @Entity(

@@ -190,7 +190,7 @@ private fun SelectedDayPanel(ui: CalendarUi, onOpenDay: (LocalDate) -> Unit) {
                 ?.takeIf { it.isNotEmpty() }
                 ?.mapIndexed { i, e -> if (i == 0) e.name else e.name.replaceFirstChar { it.lowercase(Spanish) } }
                 ?.joinToString(", ")
-                ?: "No hay ejercicios.",
+                ?: "",
             modifier = Modifier.heightIn(min = 44.dp),
             maxLines = 3,
         )

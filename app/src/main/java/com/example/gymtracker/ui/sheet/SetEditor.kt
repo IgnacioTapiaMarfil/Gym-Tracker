@@ -49,6 +49,9 @@ import com.example.gymtracker.data.Exercise
 import com.example.gymtracker.data.WorkSet
 import com.example.gymtracker.ui.components.Barbell
 import com.example.gymtracker.ui.components.CheckSquare
+import com.example.gymtracker.ui.components.GearDrawing
+import com.example.gymtracker.ui.components.gearDescription
+import com.example.gymtracker.ui.components.hasGearDrawing
 import com.example.gymtracker.ui.components.GymIcons
 import com.example.gymtracker.ui.components.IconBtn
 import com.example.gymtracker.ui.components.PrimaryButton
@@ -133,11 +136,11 @@ fun SetEditorDialog(
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
                         Text("${exercise.name}, serie ${setIndex + 1}", style = GymText.Headline.copy(fontSize = 30.sp, lineHeight = 34.sp))
                         val hint = when {
-                            lastTime != null -> "La última vez: ${lastTime.reps} reps con ${formatKg(lastTime.weight)} kg"
-                            isTemplate -> "Valores de la plantilla"
-                            else -> "Primera vez que apuntas este ejercicio"
+                            lastTime != null -> "Última vez: ${lastTime.reps} × ${formatKg(lastTime.weight)} kg"
+                            isTemplate -> ""
+                            else -> "Primera vez"
                         }
-                        Text(hint, color = Gym.Muted)
+                        if (hint.isNotEmpty()) Text(hint, color = Gym.Muted)
                     }
                     IconBtn(GymIcons.Trash, "Eliminar serie", onDelete, tint = Gym.Muted)
                     IconBtn(GymIcons.Close, "Cerrar sin guardar", onDismiss)
@@ -180,6 +183,11 @@ fun SetEditorDialog(
                             Barbell(kg, Modifier.fillMaxWidth().height(150.dp))
                             Spacer(Modifier.height(10.dp))
                             Text(plateDescription(kg), color = Gym.Muted, textAlign = TextAlign.Center)
+                        } else if (isWeight && !exercise.isCardio && hasGearDrawing(exercise.gear)) {
+                            val kg = parseNumber(weightText)
+                            GearDrawing(exercise.gear, kg, Modifier.fillMaxWidth().height(170.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text(gearDescription(exercise.gear, kg), color = Gym.Muted, textAlign = TextAlign.Center)
                         } else if (isWeight) {
                             Text(exercise.gear, color = Gym.Muted)
                         } else {
@@ -236,7 +244,7 @@ fun SetEditorDialog(
 
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(
-                        text = if (isWeight) "Guardar peso" else "Guardar repeticiones",
+                        text = "Guardar",
                         onClick = {
                             val reps = repsText.toIntOrNull() ?: set.reps
                             val weight = parseNumber(weightText)
@@ -254,8 +262,8 @@ fun SetEditorDialog(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CheckSquare(applyToAll, { applyToAll = !applyToAll }, "Usar en todas las series", Modifier.width(36.dp))
-                            Text("Usar en todas las series", fontWeight = FontWeight.SemiBold)
+                            CheckSquare(applyToAll, { applyToAll = !applyToAll }, "Aplicar a todas", Modifier.width(36.dp))
+                            Text("Aplicar a todas", fontWeight = FontWeight.SemiBold)
                         }
                     } else {
                         Spacer(Modifier.height(16.dp))

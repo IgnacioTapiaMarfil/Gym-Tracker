@@ -1,5 +1,6 @@
 package com.example.gymtracker.ui.day
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,13 +35,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.gymtracker.data.Exercise
 import com.example.gymtracker.data.Sheet
+import com.example.gymtracker.data.SheetColors
+import com.example.gymtracker.data.exerciseKey
+import com.example.gymtracker.ui.templates.ColorPicker
 import com.example.gymtracker.ui.components.ColorBar
 import com.example.gymtracker.ui.components.GymIcons
 import com.example.gymtracker.ui.components.IconBtn
 import com.example.gymtracker.ui.components.NoteDialog
 import com.example.gymtracker.ui.components.NoteLine
 import com.example.gymtracker.ui.components.SurfaceButton
+import com.example.gymtracker.ui.dayShort
 import com.example.gymtracker.ui.dayTitle
 import com.example.gymtracker.ui.exerciseSummary
 import com.example.gymtracker.ui.sheet.SheetExerciseList
@@ -48,15 +55,28 @@ import com.example.gymtracker.ui.theme.Gym
 import com.example.gymtracker.ui.theme.GymText
 import java.time.LocalDate
 
+/** La plantilla del día: la que se cargó en él o, si no, la que se llama igual que el día. */
+private fun templateOf(day: Sheet?, templates: List<Sheet>): Sheet? {
+    if (day == null) return null
+    day.templateId?.let { id -> templates.firstOrNull { it.id == id }?.let { return it } }
+    val name = exerciseKey(day.name)
+    return templates.firstOrNull { exerciseKey(it.name) == name }
+}
+
 /**
- * "Hoy: la hoja del día".
- * [onTemplateSaved] recibe el id de la plantilla creada con "Guardar día como plantilla".
+ * Si el día tiene otros ejercicios que la plantilla (uno más, uno menos, otro orden…).
+ * Las series no cuentan: cada día salen de la última vez que hiciste el ejercicio.
  */
+private fun differsFrom(day: Sheet, template: Sheet): Boolean {
+    fun key(e: Exercise) = Triple(exerciseKey(e.name), e.gear, e.kind)
+    return day.exercises.map(::key) != template.exercises.map(::key)
+}
+
+/** "Hoy: la hoja del día". */
 @Composable
 fun DayScreen(
     vm: DayViewModel,
     onOpenCalendar: (LocalDate) -> Unit,
-    onTemplateSaved: (Long) -> Unit,
     onOpenHistory: (String) -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -67,6 +87,11 @@ fun DayScreen(
 
     val sheet = ui.sheet
     val exercises = sheet?.exercises.orEmpty()
+    val linkedTemplate = templateOf(sheet, templates)
+    val canUpdate = sheet != null && linkedTemplate != null && exercises.isNotEmpty() && differsFrom(sheet, linkedTemplate)
+    var savingTemplate by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmUpdate by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(ui.date, sheet?.id) {
         if (exercises.isNotEmpty()) vm.expandFirstIfNone(exercises)
@@ -111,8 +136,8 @@ fun DayScreen(
                         autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 44.sp),
                     )
                     Text(
-                        if (exercises.isEmpty()) "Día vacío"
-                        else "${sheet!!.doneSets} de ${sheet.allSets.size} series hechas",
+                        if (exercises.isEmpty()) ""
+                        else "${sheet!!.doneSets}/${sheet.allSets.size} series",
                         color = Gym.Muted,
                         maxLines = 1,
                     )
@@ -120,9 +145,35 @@ fun DayScreen(
                 TemplateMenu(
                     templates = templates,
                     canSaveDay = exercises.isNotEmpty(),
+                    linkedTemplate = linkedTemplate?.takeIf { canUpdate },
                     onPick = vm::chooseTemplate,
-                    onSaveDay = { vm.saveAsTemplate(onTemplateSaved) },
+                    onSaveDay = { savingTemplate = true },
+                    onUpdateTemplate = { confirmUpdate = true },
                 )
+                if (sheet != null && (exercises.isNotEmpty() || sheet.note.isNotBlank())) {
+                    IconBtn(GymIcons.Trash, "Borrar el día", { confirmDelete = true }, tint = Gym.Faint, boxSize = 32.dp, iconSize = 17.dp)
+                }
+            }
+            // Aviso en el propio día cuando no coincide con su plantilla.
+            if (canUpdate && linkedTemplate != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Gym.Surface)
+                        .padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Distinto a «${linkedTemplate.name}»",
+                        color = Gym.Muted,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { confirmUpdate = true }) { Text("Actualizar plantilla") }
+                }
             }
             if (!ui.loading) {
                 NoteLine(sheet?.note.orEmpty(), "Nota del día", onEdit = { editingNote = true })
@@ -149,12 +200,52 @@ fun DayScreen(
         )
     }
 
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = Gym.Surface,
+            title = { Text("¿Borrar el ${dayShort(ui.date).replaceFirstChar { it.lowercase() }}?") },
+            text = { Text("No se puede deshacer.", color = Gym.Muted) },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteDay(); confirmDelete = false }) { Text("Borrar", color = Gym.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        )
+    }
+
+    if (confirmUpdate && linkedTemplate != null) {
+        AlertDialog(
+            onDismissRequest = { confirmUpdate = false },
+            containerColor = Gym.Surface,
+            title = { Text("¿Actualizar ${linkedTemplate.name}?") },
+            text = {
+                Text(
+                    "La plantilla pasará a tener los ejercicios de este día.",
+                    color = Gym.Muted,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.updateTemplateFromDay(linkedTemplate.id); confirmUpdate = false }) { Text("Actualizar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmUpdate = false }) { Text("Cancelar") } },
+        )
+    }
+
+    if (savingTemplate && sheet != null) {
+        SaveTemplateDialog(
+            initialName = sheet.name,
+            initialColor = sheet.colorArgb,
+            onSave = { name, color -> vm.saveAsTemplate(name, color); savingTemplate = false },
+            onDismiss = { savingTemplate = false },
+        )
+    }
+
     pending?.let { template ->
         AlertDialog(
             onDismissRequest = vm::cancelTemplate,
             containerColor = Gym.Surface,
             title = { Text("¿Cargar ${template.name}?") },
-            text = { Text("Este día ya tiene ejercicios. Puedes sustituirlos o añadir los de la plantilla al final.", color = Gym.Muted) },
+            text = { Text("El día ya tiene ejercicios.", color = Gym.Muted) },
             confirmButton = { TextButton(onClick = { vm.confirmTemplate(replace = true) }) { Text("Sustituir") } },
             dismissButton = {
                 Row {
@@ -166,20 +257,56 @@ fun DayScreen(
     }
 }
 
+/** "Guardar día como plantilla": nombre y color antes de crearla. */
+@Composable
+private fun SaveTemplateDialog(
+    initialName: String,
+    initialColor: Long,
+    onSave: (String, Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(initialName.takeUnless { it == "Entrenamiento" }.orEmpty()) }
+    var color by rememberSaveable { mutableStateOf(if (initialColor == SheetColors.GREY) SheetColors.RED else initialColor) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Gym.Surface,
+        title = { Text("Nueva plantilla") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nombre") },
+                    placeholder = { Text("Día de pierna") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                ColorPicker(selected = color, onPick = { color = it }, swatch = 34.dp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name, color) }, enabled = name.isNotBlank()) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
 /** Botón "Plantilla" con el desplegable de plantillas (sustituye a "Copiar día" del diseño). */
 @Composable
 private fun TemplateMenu(
     templates: List<Sheet>,
     canSaveDay: Boolean,
+    linkedTemplate: Sheet?,
     onPick: (Sheet) -> Unit,
     onSaveDay: () -> Unit,
+    onUpdateTemplate: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         SurfaceButton("Plantilla", { open = true }, icon = GymIcons.Templates, trailingIcon = GymIcons.ChevronDown)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Gym.Surface) {
             if (templates.isEmpty()) {
-                DropdownMenuItem(text = { Text("Aún no tienes plantillas", color = Gym.Muted) }, onClick = {}, enabled = false)
+                DropdownMenuItem(text = { Text("Sin plantillas", color = Gym.Muted) }, onClick = {}, enabled = false)
             }
             templates.forEach { t ->
                 DropdownMenuItem(
@@ -205,6 +332,13 @@ private fun TemplateMenu(
                 enabled = canSaveDay,
                 onClick = { open = false; onSaveDay() },
             )
+            // Solo si el día no coincide con su plantilla.
+            if (linkedTemplate != null) {
+                DropdownMenuItem(
+                    text = { Text("Actualizar plantilla «${linkedTemplate.name}»") },
+                    onClick = { open = false; onUpdateTemplate() },
+                )
+            }
         }
     }
 }

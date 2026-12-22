@@ -70,8 +70,8 @@ import kotlin.math.roundToLong
 private data class Comparison(val versus: String, val same: String, val notBefore: String?)
 
 private fun comparisonFor(period: Period): Comparison = when (period) {
-    is Period.Month -> monthName(period.month.minusMonths(1)).let { Comparison("vs $it", "igual que $it", "no lo hiciste en $it") }
-    is Period.Year -> (period.year - 1).let { Comparison("vs $it", "igual que $it", "no lo hiciste en $it") }
+    is Period.Month -> monthName(period.month.minusMonths(1)).let { Comparison("vs $it", "= $it", "nuevo") }
+    is Period.Year -> (period.year - 1).let { Comparison("vs $it", "= $it", "nuevo") }
     Period.All -> Comparison("desde el inicio", "igual que al inicio", null)
 }
 
@@ -100,7 +100,6 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (String) -> Unit) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text("Progreso", style = GymText.Display)
-                Text("Lo que has entrenado y cuánto has mejorado", color = Gym.Muted)
             }
             DataMenu(
                 onExport = { exportLauncher.launch("gymtracker-${LocalDate.now()}.csv") },
@@ -166,10 +165,8 @@ fun ProgressScreen(vm: ProgressViewModel, onOpenHistory: (String) -> Unit) {
 
     when (val state = importState) {
         is ImportState.Confirm -> ConfirmDialog(
-            title = "¿Importar los datos?",
-            text = "El archivo tiene ${daysText(state.days)} y ${if (state.templates == 1) "1 plantilla" else "${state.templates} plantillas"}. " +
-                "Se borrará todo lo que hay ahora en la app y se sustituirá por lo del archivo. " +
-                "Si quieres guardar una copia de lo actual, exporta antes.",
+            title = "¿Importar ${daysText(state.days)} y ${if (state.templates == 1) "1 plantilla" else "${state.templates} plantillas"}?",
+            text = "Se sustituirá todo lo que hay en la app.",
             confirmLabel = "Importar",
             onConfirm = vm::confirmImport,
             onDismiss = vm::dismissImport,
@@ -192,9 +189,9 @@ private fun periodTitle(period: Period): String = when (period) {
 }
 
 private fun emptyText(period: Period): String = when (period) {
-    is Period.Month -> "No hay entrenamientos en ${monthName(period.month)}."
-    is Period.Year -> "No hay entrenamientos en ${period.year}."
-    Period.All -> "Todavía no hay entrenamientos. Cuando marques series como hechas, aparecerán aquí."
+    is Period.Month -> "Sin entrenamientos en ${monthName(period.month)}"
+    is Period.Year -> "Sin entrenamientos en ${period.year}"
+    Period.All -> "Sin entrenamientos todavía"
 }
 
 @Composable
@@ -252,11 +249,11 @@ private fun StatGrid(summary: PeriodSummary, comparison: Comparison) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("${summary.trainedDays}", "Días entrenados", daysChange, Modifier.weight(1f))
-            StatTile("${summary.doneSets}", "Series hechas", null, Modifier.weight(1f))
+            StatTile("${summary.trainedDays}", "Días", daysChange, Modifier.weight(1f))
+            StatTile("${summary.doneSets}", "Series", null, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(formatInt(summary.volumeKg.roundToLong()), "Kilos movidos", null, Modifier.weight(1f))
+            StatTile(formatInt(summary.volumeKg.roundToLong()), "Kilos", null, Modifier.weight(1f))
             StatTile("${summary.cardioMinutes} min", "Cardio", null, Modifier.weight(1f))
         }
     }

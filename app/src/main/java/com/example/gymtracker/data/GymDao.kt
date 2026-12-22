@@ -117,6 +117,10 @@ interface GymDao {
     @Query("DELETE FROM sheets")
     suspend fun deleteAllSheets()
 
+    @Query("UPDATE sheets SET templateId = NULL WHERE kind = 0 AND templateId = :templateId")
+    suspend fun unlinkTemplate(templateId: Long)
+
+
     // --- Ejercicios ---
 
     @Insert

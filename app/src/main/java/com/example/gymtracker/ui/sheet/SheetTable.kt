@@ -373,7 +373,7 @@ private fun ExerciseNotes(note: String, pastNote: PastNote?, onEdit: () -> Unit)
             )
         }
         if (showPast) {
-            Text("Nota del ${shortDate(pastNote!!.date)}: ${pastNote.text}", color = Gym.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+            Text("${shortDate(pastNote!!.date)}: ${pastNote.text}", color = Gym.Muted, fontSize = 14.sp, lineHeight = 19.sp)
         }
     }
 }
@@ -440,7 +440,7 @@ fun ExerciseDialog(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Nombre") },
-                        placeholder = { Text("Por ejemplo, Press banca") },
+                        placeholder = { Text("Press banca") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier
@@ -504,8 +504,6 @@ fun ExerciseDialog(
                             )
                         }
                     }
-                } else {
-                    Text("Se apunta el tiempo en minutos, sin series.", color = Gym.Muted, fontSize = 14.sp)
                 }
             }
         },
@@ -570,7 +568,7 @@ fun MinutesDialog(exerciseName: String, initial: Int, onSave: (Int) -> Unit, onD
 @Composable
 fun ConfirmDialog(
     title: String,
-    text: String,
+    text: String? = null,
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -579,7 +577,7 @@ fun ConfirmDialog(
         onDismissRequest = onDismiss,
         containerColor = Gym.Surface,
         title = { Text(title) },
-        text = { Text(text, color = Gym.Muted) },
+        text = text?.let { { Text(it, color = Gym.Muted) } },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = Gym.Danger) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
@@ -728,7 +726,6 @@ fun SheetExerciseList(
     toDelete?.let { ex ->
         ConfirmDialog(
             title = "¿Eliminar ${ex.name}?",
-            text = if (ex.isCardio) "Se borrará con su tiempo y su nota." else "Se borrarán también sus series.",
             confirmLabel = "Eliminar",
             onConfirm = { vm.deleteExercise(ex.id); toDelete = null },
             onDismiss = { toDelete = null },

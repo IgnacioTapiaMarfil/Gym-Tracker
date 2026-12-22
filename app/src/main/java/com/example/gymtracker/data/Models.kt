@@ -13,6 +13,8 @@ data class Sheet(
     val colorArgb: Long,
     val exercises: List<Exercise>,
     val note: String = "",
+    /** En un día: la plantilla vinculada (para "Actualizar plantilla"). */
+    val templateId: Long? = null,
 ) {
     val allSets: List<WorkSet> get() = exercises.flatMap { it.sets }
     val doneSets: Int get() = allSets.count { it.done }
@@ -126,6 +128,7 @@ fun SheetWithExercises.toModel(): Sheet = Sheet(
     name = sheet.name,
     colorArgb = sheet.colorArgb,
     note = sheet.note,
+    templateId = sheet.templateId,
     exercises = exercises
         .sortedWith(compareBy({ it.exercise.position }, { it.exercise.id }))
         .map { e ->

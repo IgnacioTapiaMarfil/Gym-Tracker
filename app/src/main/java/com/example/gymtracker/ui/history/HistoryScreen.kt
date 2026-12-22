@@ -111,7 +111,7 @@ fun HistoryScreen(vm: HistoryViewModel, onBack: () -> Unit) {
             if (sessions.isEmpty()) {
                 item {
                     Text(
-                        "Todavía no has hecho este ejercicio. Cuando marques sus series como hechas, aparecerá aquí cada día.",
+                        "Aún no lo has hecho",
                         color = Gym.Muted,
                     )
                 }

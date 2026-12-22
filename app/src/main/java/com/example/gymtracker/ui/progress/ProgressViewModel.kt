@@ -117,12 +117,12 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
                     resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("sin acceso")
                 }
                 val sheets = withContext(Dispatchers.Default) { GymCsv.read(GymCsv.decode(bytes)) }
-                if (sheets.isEmpty()) ImportState.Error("El archivo no tiene ningún día ni plantilla.")
+                if (sheets.isEmpty()) ImportState.Error("El archivo no tiene ningún día ni plantilla")
                 else ImportState.Confirm(sheets)
             } catch (e: ImportException) {
-                ImportState.Error(e.message ?: "El archivo no es válido.")
+                ImportState.Error(e.message ?: "El archivo no es válido")
             } catch (_: Exception) {
-                ImportState.Error("No se pudo abrir el archivo.")
+                ImportState.Error("No se pudo abrir el archivo")
             }
         }
     }
@@ -135,7 +135,7 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
                 repo.replaceAll(confirm.sheets)
                 "Datos importados"
             } catch (_: Exception) {
-                "No se pudo importar; tus datos no han cambiado"
+                "No se pudo importar"
             }
         }
     }

@@ -46,7 +46,7 @@ fun <T : Comparable<T>> rangeText(values: List<T>, format: (T) -> String): Strin
 
 /** "Press banca, press militar y 3 más" */
 fun exerciseSummary(names: List<String>): String {
-    if (names.isEmpty()) return "Sin ejercicios todavía"
+    if (names.isEmpty()) return "Sin ejercicios"
     val list = names.mapIndexed { i, n -> if (i == 0) n else n.replaceFirstChar { it.lowercase(Spanish) } }
     return when {
         list.size == 1 -> list[0]

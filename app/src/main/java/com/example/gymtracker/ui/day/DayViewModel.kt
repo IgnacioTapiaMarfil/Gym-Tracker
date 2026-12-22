@@ -87,10 +87,10 @@ class DayViewModel(
         _pendingTemplate.value = null
     }
 
-    /** Guarda el día como plantilla y devuelve el id de la nueva para abrir su editor. */
-    fun saveAsTemplate(onSaved: (Long) -> Unit) {
+    /** Guarda el día como plantilla con ese nombre y color; el día también los toma. */
+    fun saveAsTemplate(name: String, color: Long) {
         viewModelScope.launch {
-            repo.saveDayAsTemplate(date.value)?.let(onSaved)
+            repo.saveDayAsTemplate(date.value, name, color)
         }
     }
 
@@ -98,4 +98,12 @@ class DayViewModel(
 
     override suspend fun lastTimeFor(exercise: Exercise, setIndex: Int): WorkSet? =
         repo.lastTime(exercise.name, setIndex, before = date.value)
+
+    fun updateTemplateFromDay(templateId: Long) {
+        viewModelScope.launch { repo.updateTemplateFromDay(date.value, templateId) }
+    }
+
+    fun deleteDay() {
+        viewModelScope.launch { repo.deleteDay(date.value) }
+    }
 }

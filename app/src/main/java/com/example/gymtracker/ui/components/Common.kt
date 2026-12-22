@@ -60,16 +60,24 @@ fun CheckSquare(checked: Boolean, onToggle: () -> Unit, label: String, modifier:
 }
 
 @Composable
-fun IconBtn(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Gym.Text) {
+fun IconBtn(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Gym.Text,
+    boxSize: Dp = 44.dp,
+    iconSize: Dp = 24.dp,
+) {
     Box(
         modifier
-            .size(44.dp)
+            .size(boxSize)
             .clip(Rounded8)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
     }
 }
 

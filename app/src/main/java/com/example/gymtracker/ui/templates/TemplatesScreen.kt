@@ -42,6 +42,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +71,6 @@ fun TemplatesScreen(vm: TemplatesViewModel, onOpen: (Long) -> Unit, onUse: (Long
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
             Text("Plantillas", style = GymText.Display)
-            Text("Días enteros listos para usar", color = Gym.Muted)
         }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             items(templates.orEmpty(), key = { it.id }) { t ->
@@ -171,7 +171,7 @@ fun TemplateEditorScreen(
                     .semantics { contentDescription = "Nombre de la plantilla" },
                 decorationBox = { inner ->
                     Box {
-                        if (name.text.isEmpty()) Text("Nombre de la plantilla", style = GymText.Display, color = Gym.Faint)
+                        if (name.text.isEmpty()) Text("Nombre", style = GymText.Display, color = Gym.Faint)
                         inner()
                     }
                 },
@@ -180,7 +180,7 @@ fun TemplateEditorScreen(
                 "${exercisesText(s.exercises.size)} · ${seriesText(s.allSets.size)}",
                 color = Gym.Muted,
             )
-            NoteLine(s.note, "Nota de la plantilla", onEdit = { editingNote = true })
+            NoteLine(s.note, "Nota", onEdit = { editingNote = true })
             ColorPicker(selected = s.colorArgb, onPick = vm::recolor)
         }
         TableHeader()
@@ -196,7 +196,7 @@ fun TemplateEditorScreen(
 
     if (editingNote) {
         NoteDialog(
-            title = "Nota de la plantilla",
+            title = "Nota",
             initial = s.note,
             onSave = { vm.setSheetNote(it); editingNote = false },
             onDismiss = { editingNote = false },
@@ -206,7 +206,6 @@ fun TemplateEditorScreen(
     if (confirmDelete) {
         ConfirmDialog(
             title = "¿Eliminar ${s.name.ifBlank { "esta plantilla" }}?",
-            text = "Los días en los que ya la usaste no cambian.",
             confirmLabel = "Eliminar",
             onConfirm = { confirmDelete = false; vm.delete(onBack) },
             onDismiss = { confirmDelete = false },
@@ -216,7 +215,7 @@ fun TemplateEditorScreen(
 
 /** Selector de color: dos filas de seis. */
 @Composable
-private fun ColorPicker(selected: Long, onPick: (Long) -> Unit) {
+fun ColorPicker(selected: Long, onPick: (Long) -> Unit, swatch: Dp = 44.dp) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetColors.all.withIndex().chunked(6).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -224,7 +223,7 @@ private fun ColorPicker(selected: Long, onPick: (Long) -> Unit) {
                     val isSelected = color == selected
                     Box(
                         Modifier
-                            .size(44.dp)
+                            .size(swatch)
                             .clip(RoundedCornerShape(10.dp))
                             .border(3.dp, if (isSelected) Gym.Text else Color.Transparent, RoundedCornerShape(10.dp))
                             .selectable(selected = isSelected, role = Role.RadioButton) { onPick(color) }
