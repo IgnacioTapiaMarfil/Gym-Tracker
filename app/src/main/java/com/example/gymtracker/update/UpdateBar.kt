@@ -1,13 +1,17 @@
 package com.example.gymtracker.update
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,49 +22,85 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.gymtracker.ui.theme.Gym
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private enum class Step { IDLE, DOWNLOADING, FAILED }
+enum class UpdateStep { IDLE, DOWNLOADING, FAILED }
 
-/** Franja sobre las pestañas cuando hay una versión nueva en GitHub. No ocupa nada si no la hay. */
+/** Si hay versión nueva y en qué punto está: lo comparten el popup y el aviso de arriba. */
+@Stable
+class UpdateState(private val scope: CoroutineScope) {
+    var update by mutableStateOf<AppUpdate?>(null)
+    /** El popup se enseña una vez al abrir la app; al cerrarlo queda el aviso de arriba. */
+    var dialogClosed by mutableStateOf(false)
+    var step by mutableStateOf(UpdateStep.IDLE)
+
+    fun start(context: Context) {
+        val u = update ?: return
+        dialogClosed = true
+        if (!Updater.canInstall(context)) {
+            // La primera vez Android pide permiso; al volver se toca "Actualizar" en el aviso.
+            Updater.openInstallPermission(context)
+            return
+        }
+        step = UpdateStep.DOWNLOADING
+        scope.launch {
+            step = runCatching { Updater.install(context, Updater.download(context, u)) }
+                .fold({ UpdateStep.IDLE }, { UpdateStep.FAILED })
+        }
+    }
+}
+
 @Composable
-fun UpdateBar() {
-    val context = LocalContext.current
+fun rememberUpdateState(): UpdateState {
     val scope = rememberCoroutineScope()
-    var update by remember { mutableStateOf<AppUpdate?>(null) }
-    var step by remember { mutableStateOf(Step.IDLE) }
-    LaunchedEffect(Unit) { update = Updater.check() }
+    val state = remember { UpdateState(scope) }
+    LaunchedEffect(Unit) { state.update = Updater.check() }
+    return state
+}
 
-    val u = update ?: return
+/** Popup en medio de la pantalla al abrir la app. */
+@Composable
+fun UpdateDialog(state: UpdateState) {
+    val u = state.update ?: return
+    if (state.dialogClosed) return
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = { state.dialogClosed = true },
+        containerColor = Gym.Surface,
+        title = { Text("Versión ${u.versionName} disponible") },
+        confirmButton = { TextButton(onClick = { state.start(context) }) { Text("Actualizar") } },
+        dismissButton = { TextButton(onClick = { state.dialogClosed = true }) { Text("Ahora no") } },
+    )
+}
+
+/** Aviso fijo arriba del todo, una vez cerrado el popup sin actualizar. No ocupa nada si no hay versión nueva. */
+@Composable
+fun UpdateBar(state: UpdateState) {
+    val u = state.update ?: return
+    if (!state.dialogClosed) return
+    val context = LocalContext.current
     Row(
         Modifier
             .fillMaxWidth()
             .background(Gym.Surface)
+            .statusBarsPadding()
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            when (step) {
-                Step.IDLE -> "Versión ${u.versionName} disponible"
-                Step.DOWNLOADING -> "Descargando…"
-                Step.FAILED -> "No se pudo descargar"
+            when (state.step) {
+                UpdateStep.IDLE -> "Versión ${u.versionName} disponible"
+                UpdateStep.DOWNLOADING -> "Descargando…"
+                UpdateStep.FAILED -> "No se pudo descargar"
             },
             color = Gym.Muted,
             modifier = Modifier.weight(1f),
         )
-        if (step != Step.DOWNLOADING) {
-            TextButton(onClick = {
-                if (!Updater.canInstall(context)) {
-                    // La primera vez Android pide permiso; al volver se toca otra vez.
-                    Updater.openInstallPermission(context)
-                    return@TextButton
-                }
-                step = Step.DOWNLOADING
-                scope.launch {
-                    step = runCatching { Updater.install(context, Updater.download(context, u)) }
-                        .fold({ Step.IDLE }, { Step.FAILED })
-                }
-            }) { Text(if (step == Step.FAILED) "Reintentar" else "Actualizar") }
+        if (state.step != UpdateStep.DOWNLOADING) {
+            TextButton(onClick = { state.start(context) }) {
+                Text(if (state.step == UpdateStep.FAILED) "Reintentar" else "Actualizar")
+            }
         }
     }
 }

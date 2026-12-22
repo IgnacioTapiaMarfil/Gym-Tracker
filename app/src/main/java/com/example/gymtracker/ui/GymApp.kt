@@ -15,8 +15,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -32,6 +37,8 @@ import com.example.gymtracker.ui.calendar.CalendarScreen
 import com.example.gymtracker.ui.calendar.CalendarViewModel
 import com.example.gymtracker.ui.components.GymBottomBar
 import com.example.gymtracker.update.UpdateBar
+import com.example.gymtracker.update.UpdateDialog
+import com.example.gymtracker.update.rememberUpdateState
 import com.example.gymtracker.ui.components.Tab
 import com.example.gymtracker.ui.day.DayScreen
 import com.example.gymtracker.ui.day.DayViewModel
@@ -122,17 +129,19 @@ private fun slideBetween(from: NavBackStackEntry, to: NavBackStackEntry): Slide?
 
 private val slideSpec = tween<IntOffset>(durationMillis = 320, easing = FastOutSlowInEasing)
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterSlide(): EnterTransition =
+// Se desliza la altura (o anchura) de la zona de pantallas, no la del contenido: una pantalla que aún
+// está cargando mide 0 y entraría de golpe, sin deslizar.
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterSlide(area: IntSize): EnterTransition =
     when (val s = slideBetween(initialState, targetState)) {
-        is Slide.Horizontal -> slideInHorizontally(slideSpec) { if (s.forward) it else -it }
-        is Slide.Vertical -> slideInVertically(slideSpec) { if (s.deeper) it else -it }
+        is Slide.Horizontal -> slideInHorizontally(slideSpec) { if (s.forward) area.width else -area.width }
+        is Slide.Vertical -> slideInVertically(slideSpec) { if (s.deeper) area.height else -area.height }
         null -> EnterTransition.None
     }
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitSlide(): ExitTransition =
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitSlide(area: IntSize): ExitTransition =
     when (val s = slideBetween(initialState, targetState)) {
-        is Slide.Horizontal -> slideOutHorizontally(slideSpec) { if (s.forward) -it else it }
-        is Slide.Vertical -> slideOutVertically(slideSpec) { if (s.deeper) -it else it }
+        is Slide.Horizontal -> slideOutHorizontally(slideSpec) { if (s.forward) -area.width else area.width }
+        is Slide.Vertical -> slideOutVertically(slideSpec) { if (s.deeper) -area.height else area.height }
         null -> ExitTransition.None
     }
 
@@ -150,12 +159,16 @@ fun GymApp(repo: GymRepository) {
     }
     val openHistory: (String) -> Unit = { nav.navigate(Routes.history(it)) }
 
+    val update = rememberUpdateState()
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    UpdateDialog(update)
+
     Scaffold(
         containerColor = Gym.Background,
         contentColor = Gym.Text,
+        topBar = { UpdateBar(update) },
         bottomBar = {
             if (tab != null) Column {
-                UpdateBar()
                 GymBottomBar(tab) { selected ->
                     when (selected) {
                         Tab.CALENDAR -> nav.goToCalendar()
@@ -171,11 +184,11 @@ fun GymApp(repo: GymRepository) {
             nav,
             startDestination = Routes.CALENDAR,
             // Que lo que entra o sale deslizando no se dibuje sobre la barra de estado ni la de pestañas.
-            modifier = Modifier.padding(padding).clipToBounds(),
-            enterTransition = { enterSlide() },
-            exitTransition = { exitSlide() },
-            popEnterTransition = { enterSlide() },
-            popExitTransition = { exitSlide() },
+            modifier = Modifier.padding(padding).clipToBounds().onSizeChanged { area = it },
+            enterTransition = { enterSlide(area) },
+            exitTransition = { exitSlide(area) },
+            popEnterTransition = { enterSlide(area) },
+            popExitTransition = { exitSlide(area) },
         ) {
             composable(
                 Routes.CALENDAR,
