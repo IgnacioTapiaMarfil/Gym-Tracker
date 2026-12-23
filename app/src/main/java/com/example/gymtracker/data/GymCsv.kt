@@ -39,11 +39,13 @@ object GymCsv {
     private const val WEIGHT = "Peso (kg)"
     private const val MINUTES = "Minutos"
     private const val DONE = "Hecha"
+    private const val MUSCLES_P = "Músculos principales"
+    private const val MUSCLES_S = "Músculos secundarios"
 
     private val COLUMNS = listOf(
         SHEET, TYPE, DATE, NAME, COLOR, SHEET_NOTE,
         EX_NUMBER, EXERCISE, EX_KIND, GEAR, EX_NOTE,
-        SET_NUMBER, REPS, WEIGHT, MINUTES, DONE,
+        SET_NUMBER, REPS, WEIGHT, MINUTES, DONE, MUSCLES_P, MUSCLES_S,
     )
     private val REQUIRED = listOf(SHEET, TYPE, DATE, NAME, EX_NUMBER, EXERCISE, SET_NUMBER, REPS, WEIGHT)
 
@@ -64,7 +66,7 @@ object GymCsv {
 
     // ---------------------------------------------------------------- escribir
 
-    fun write(sheets: List<Sheet>): String {
+    fun write(sheets: List<Sheet>, muscles: Map<String, MuscleSelection> = emptyMap()): String {
         val out = StringBuilder("\uFEFF")
         out.appendRow(COLUMNS)
         sheets.forEachIndexed { i, sheet ->
@@ -76,10 +78,12 @@ object GymCsv {
                 colorText(sheet.colorArgb),
                 sheet.note,
             )
-            if (sheet.exercises.isEmpty()) out.appendRow(sheetCells + List(10) { "" })
+            if (sheet.exercises.isEmpty()) out.appendRow(sheetCells + List(12) { "" })
             sheet.exercises.forEachIndexed { j, e ->
                 val exerciseCells = listOf((j + 1).toString(), e.name, if (e.isCardio) CARDIO else STRENGTH, e.gear, e.note)
-                if (e.sets.isEmpty()) out.appendRow(sheetCells + exerciseCells + List(5) { "" })
+                val own = muscles[exerciseKey(e.name, e.gear)]
+                val muscleCells = listOf(own?.primary, own?.secondary).map { m -> m?.sortedBy { it.ordinal }?.joinToString(", ") { it.label }.orEmpty() }
+                if (e.sets.isEmpty()) out.appendRow(sheetCells + exerciseCells + List(5) { "" } + muscleCells)
                 e.sets.forEachIndexed { k, s ->
                     val done = if (sheet.isTemplate) "" else if (s.done) YES else NO
                     val setCells = if (e.isCardio) {
@@ -87,7 +91,7 @@ object GymCsv {
                     } else {
                         listOf((k + 1).toString(), s.reps.toString(), decimalText(s.weight), "", done)
                     }
-                    out.appendRow(sheetCells + exerciseCells + setCells)
+                    out.appendRow(sheetCells + exerciseCells + setCells + muscleCells)
                 }
             }
         }
@@ -137,8 +141,14 @@ object GymCsv {
         val sets = sortedMapOf<Int, WorkSet>()
     }
 
+    /** Lo que trae un archivo: los días y rutinas, y los músculos de los ejercicios propios. */
+    data class Content(val sheets: List<Sheet>, val muscles: Map<String, MuscleSelection>)
+
     /** Lee un archivo exportado. Lanza [ImportException] si algo no cuadra, sin importar nada a medias. */
-    fun read(text: String): List<Sheet> {
+    fun read(text: String): List<Sheet> = readAll(text).sheets
+
+    /** Como [read], con los músculos de los ejercicios propios (archivos antiguos no los traen). */
+    fun readAll(text: String): Content {
         val clean = text.removePrefix("\uFEFF")
         val headerLine = clean.substringBefore('\n')
         val separator = if (headerLine.count { it == ',' } > headerLine.count { it == ';' }) ',' else ';'
@@ -152,6 +162,7 @@ object GymCsv {
         }
 
         val sheets = sortedMapOf<Int, SheetDraft>()
+        val muscles = mutableMapOf<String, MuscleSelection>()
         for (row in rows.drop(1)) {
             fun cell(column: String): String = index.getValue(column).let { i -> if (i < 0) "" else row.cells.getOrElse(i) { "" } }
             fun fail(message: String): Nothing = throw ImportException("Línea ${row.line}: $message")
@@ -184,6 +195,8 @@ object GymCsv {
                 val isCardio = searchKey(cell(EX_KIND)) == "cardio"
                 ExerciseDraft(cell(EXERCISE).trim(), isCardio, if (isCardio) "" else cell(GEAR).trim(), cell(EX_NOTE).trim())
             }
+            val own = MuscleSelection(MuscleSelection.parseLabels(cell(MUSCLES_P)), MuscleSelection.parseLabels(cell(MUSCLES_S)))
+            if (!own.isEmpty) muscles[exerciseKey(exercise.name, exercise.gear)] = own
 
             val setNumber = position(SET_NUMBER) ?: continue
             if (setNumber in exercise.sets) fail("la serie $setNumber de «${exercise.name}» está repetida.")
@@ -203,7 +216,7 @@ object GymCsv {
             )
         }
 
-        return sheets.values.map { s ->
+        val result = sheets.values.map { s ->
             Sheet(
                 id = 0,
                 isTemplate = s.isTemplate,
@@ -223,6 +236,7 @@ object GymCsv {
                 },
             )
         }
+        return Content(result, muscles)
     }
 
     /** Separa el texto en filas y celdas, con celdas entre comillas que pueden tener saltos de línea. */

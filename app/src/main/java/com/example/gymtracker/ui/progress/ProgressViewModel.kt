@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gymtracker.data.GymCsv
+import com.example.gymtracker.data.MuscleSelection
 import com.example.gymtracker.data.GymRepository
 import com.example.gymtracker.data.ImportException
 import com.example.gymtracker.data.Period
@@ -49,7 +50,7 @@ data class ProgressUi(
 
 /** Importar en dos pasos: primero se lee y se comprueba el archivo, y luego se pide confirmación. */
 sealed interface ImportState {
-    data class Confirm(val sheets: List<Sheet>) : ImportState {
+    data class Confirm(val sheets: List<Sheet>, val muscles: Map<String, MuscleSelection> = emptyMap()) : ImportState {
         val days: Int get() = sheets.count { !it.isTemplate }
         val templates: Int get() = sheets.count { it.isTemplate }
     }
@@ -108,7 +109,7 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
     fun export(resolver: ContentResolver, uri: Uri) {
         viewModelScope.launch {
             _message.value = try {
-                val text = GymCsv.write(repo.allSheets())
+                val text = GymCsv.write(repo.allSheets(), repo.allCustomMuscles())
                 withContext(Dispatchers.IO) {
                     // "wt" vacía el archivo si ya existía; algunos proveedores solo aceptan "w".
                     val stream = try {
@@ -131,9 +132,10 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
                 val bytes = withContext(Dispatchers.IO) {
                     resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("sin acceso")
                 }
-                val sheets = withContext(Dispatchers.Default) { GymCsv.read(GymCsv.decode(bytes)) }
+                val content = withContext(Dispatchers.Default) { GymCsv.readAll(GymCsv.decode(bytes)) }
+                val sheets = content.sheets
                 if (sheets.isEmpty()) ImportState.Error("El archivo no tiene ningún día ni rutina")
-                else ImportState.Confirm(sheets)
+                else ImportState.Confirm(sheets, content.muscles)
             } catch (e: ImportException) {
                 ImportState.Error(e.message ?: "El archivo no es válido")
             } catch (_: Exception) {
@@ -147,7 +149,7 @@ class ProgressViewModel(private val repo: GymRepository) : ViewModel() {
         _import.value = null
         viewModelScope.launch {
             _message.value = try {
-                repo.replaceAll(confirm.sheets)
+                repo.replaceAll(confirm.sheets, confirm.muscles)
                 "Datos importados"
             } catch (_: Exception) {
                 "No se pudo importar"

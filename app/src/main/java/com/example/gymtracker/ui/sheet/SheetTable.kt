@@ -85,6 +85,12 @@ import com.example.gymtracker.data.Gear
 import com.example.gymtracker.data.PastNote
 import com.example.gymtracker.data.WorkSet
 import com.example.gymtracker.data.matchSuggestions
+import com.example.gymtracker.data.MuscleSelection
+import com.example.gymtracker.data.exerciseInfo
+import com.example.gymtracker.data.exerciseKey
+import com.example.gymtracker.ui.exercise.CatalogPicker
+import com.example.gymtracker.ui.exercise.ExerciseInfoSheet
+import com.example.gymtracker.ui.exercise.MuscleEditorDialog
 import com.example.gymtracker.ui.components.AddNoteButton
 import com.example.gymtracker.ui.components.CheckSquare
 import com.example.gymtracker.ui.components.GymIcons
@@ -208,6 +214,8 @@ fun ExerciseItem(
     onEdit: () -> Unit,
     onHistory: () -> Unit,
     onDelete: () -> Unit,
+    /** Abre la ficha del ejercicio (músculos y animación); null en cardio. */
+    onInfo: (() -> Unit)? = null,
 ) {
     val sets = exercise.sets
     Column(
@@ -239,16 +247,30 @@ fun ExerciseItem(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                // Se encoge un poco si el nombre es largo ("Peso muerto rumano").
-                BasicText(
-                    exercise.name,
-                    style = LocalTextStyle.current.merge(
-                        TextStyle(color = Gym.Text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 17.sp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Se encoge un poco si el nombre es largo ("Peso muerto rumano").
+                    BasicText(
+                        exercise.name,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = LocalTextStyle.current.merge(
+                            TextStyle(color = Gym.Text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 17.sp),
+                    )
+                    if (onInfo != null) {
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .clickable(onClickLabel = "Ficha de ${exercise.name}", role = Role.Button, onClick = onInfo),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(GymIcons.Info, contentDescription = "Ficha de ${exercise.name}", tint = Gym.Faint, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         if (exercise.isCardio) "Cardio" else exercise.gear,
@@ -405,7 +427,8 @@ private fun chipColors() = FilterChipDefaults.filterChipColors(
 )
 
 /**
- * Diálogo para crear o editar un ejercicio: nombre (con sugerencias de los ya usados),
+ * Diálogo para crear o editar un ejercicio: nombre (con sugerencias de los ya usados y de la lista,
+ * y «Ver lista» para elegir de ella),
  * fuerza o cardio y, si es de fuerza, el material.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -430,6 +453,19 @@ fun ExerciseDialog(
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    var picking by rememberSaveable { mutableStateOf(false) }
+
+    if (picking) {
+        CatalogPicker(
+            onPick = { e ->
+                name = TextFieldValue(e.name, TextRange(e.name.length))
+                gear = e.gear
+                kind = ExerciseKind.STRENGTH
+                picking = false
+            },
+            onDismiss = { picking = false },
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -489,6 +525,11 @@ fun ExerciseDialog(
                                 }
                             }
                         }
+                    }
+                    TextButton(onClick = { picking = true }, modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(GymIcons.ListLines, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Ver lista")
                     }
                 }
                 Text("Tipo", color = Gym.Muted, style = GymText.Label)
@@ -619,6 +660,9 @@ fun SheetExerciseList(
     var toDelete by remember { mutableStateOf<Exercise?>(null) }
     var noteFor by remember { mutableStateOf<Exercise?>(null) }
     var minutesFor by remember { mutableStateOf<Exercise?>(null) }
+    val customMuscles by vm.customMuscles.collectAsStateWithLifecycle()
+    var infoFor by remember { mutableStateOf<Exercise?>(null) }
+    var musclesFor by remember { mutableStateOf<Exercise?>(null) }
 
     // Mientras se arrastra (y hasta que la base de datos guarda el cambio) se enseña este orden.
     val localOrder = remember { mutableStateOf<List<Long>?>(null) }
@@ -703,6 +747,7 @@ fun SheetExerciseList(
                     onEdit = { dialog = ExerciseDialogState.Edit(ex) },
                     onHistory = { onOpenHistory(ex.name, ex.gear) },
                     onDelete = { toDelete = ex },
+                    onInfo = if (ex.isCardio) null else ({ infoFor = ex }),
                 )
             }
         }
@@ -731,6 +776,24 @@ fun SheetExerciseList(
             onDismiss = { dialog = null },
         )
         null -> Unit
+    }
+
+    infoFor?.let { ex ->
+        val info = exerciseInfo(ex.name, ex.gear, customMuscles)
+        ExerciseInfoSheet(
+            info = info,
+            onEditMuscles = if (info.catalog == null) ({ musclesFor = ex }) else null,
+            onDismiss = { infoFor = null },
+        )
+    }
+
+    musclesFor?.let { ex ->
+        MuscleEditorDialog(
+            exerciseName = ex.name,
+            initial = customMuscles[exerciseKey(ex.name, ex.gear)] ?: MuscleSelection(),
+            onSave = { vm.setCustomMuscles(ex.name, ex.gear, it); musclesFor = null },
+            onDismiss = { musclesFor = null },
+        )
     }
 
     toDelete?.let { ex ->

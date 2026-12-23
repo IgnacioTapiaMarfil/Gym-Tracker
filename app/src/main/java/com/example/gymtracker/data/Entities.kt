@@ -108,3 +108,14 @@ data class ExerciseNameRow(val name: String, val gear: String, val kind: Int)
 
 /** La nota que tenía un ejercicio en un día anterior. */
 data class PastNoteRow(val note: String, val date: Long)
+
+/**
+ * Versión 4. Músculos que el usuario marcó en un ejercicio propio (los de la lista ya los trae la app).
+ * [key] es [exerciseKey] del ejercicio; los músculos van como "PECHO,TRICEPS" (nombres de [Muscle]).
+ */
+@Entity(tableName = "custom_muscles")
+data class CustomMusclesEntity(
+    @PrimaryKey val key: String,
+    val primary: String,
+    val secondary: String,
+)

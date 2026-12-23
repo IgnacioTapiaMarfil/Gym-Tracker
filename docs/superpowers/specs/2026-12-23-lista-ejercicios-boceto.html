@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boceto v3: ficha de ejercicio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #101826; --sheet: #172133; --card: #1F2A40; --surface: #1B2538; --line: #33415C;
+    --text: #F2F5FA; --muted: #A9B6CC; --faint: #7F8DA6; --red: #FF5247;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0A0F18; color: var(--text); font-family: Barlow, Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 20px 12px 40px; min-height: 100vh;
+  }
+  .note { color: var(--faint); font-size: 13px; margin-bottom: 12px; text-align: center; line-height: 1.5; }
+  .cond { font-family: "Barlow Condensed", "Roboto Condensed", sans-serif; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  .phone { width: 360px; height: 760px; background: var(--bg); border-radius: 34px; border: 1px solid #263149;
+           overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+  .status { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: flex-end;
+            padding: 0 22px 2px; font-size: 12px; color: var(--muted); position: relative; z-index: 10; background: var(--bg); }
+  .screen { position: relative; flex: 1; overflow: hidden; }
+
+  /* ---- Hoy (fondo) ---- */
+  .today { padding: 14px 16px 0; }
+  .date { font-size: 13px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .dayname { display: flex; align-items: center; gap: 10px; margin: 4px 0 16px; }
+  .dayname i { width: 6px; height: 28px; border-radius: 3px; background: #FF6B61; }
+  .dayname h1 { font-size: 32px; font-weight: 700; line-height: 1; }
+  .thead, .tr { display: grid; grid-template-columns: 1fr 50px 44px 56px; align-items: center; }
+  .thead { font-size: 13px; color: var(--muted); padding: 0 2px 8px; border-bottom: 1px solid var(--line); }
+  .thead span:not(:first-child), .tr .n { text-align: right; }
+  .tr { padding: 11px 2px; border-bottom: 1px solid var(--line); }
+  .tr .name { font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .tr .gear { font-size: 13px; color: var(--muted); margin-top: 1px; }
+  .tr .n { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 20px; }
+  .info { width: 22px; height: 22px; display: grid; place-items: center; color: var(--faint); border-radius: 50%; }
+  .info.live { color: var(--muted); }
+  .info.live:hover { background: #24304A; }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; border-top: 1px solid var(--line);
+         display: flex; justify-content: space-around; align-items: center; background: var(--bg); font-size: 12px; color: var(--faint); }
+  .nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .nav div b { width: 22px; height: 4px; border-radius: 2px; background: transparent; }
+  .nav .on { color: var(--text); }
+  .nav .on b { background: var(--text); }
+
+  /* ---- Ventana ---- */
+  .scrim { position: absolute; inset: 0; background: rgba(4,7,12,.6); transition: opacity .3s; z-index: 4; }
+  .scrim.off { opacity: 0; pointer-events: none; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 292px; background: var(--sheet);
+           border-radius: 22px 22px 0 0; z-index: 5; overflow: hidden;
+           transition: height .4s cubic-bezier(.2,.8,.2,1), border-radius .4s, transform .32s cubic-bezier(.3,.7,.2,1); }
+  .sheet.hidden { transform: translateY(105%); }
+  .sheet.full { height: 100%; border-radius: 0; }
+  .view { position: absolute; left: 0; right: 0; top: 0; transition: opacity .22s; }
+  .sheet.full .compact, .sheet:not(.full) .fullv { opacity: 0; pointer-events: none; }
+  .sheet.full .fullv { transition-delay: .12s; }
+
+  .handle { width: 36px; height: 4px; border-radius: 2px; background: #3A4862; margin: 9px auto 6px; }
+  .shead { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 18px; }
+  .shead .t { flex: 1; min-width: 0; }
+  .shead .title { font-size: 24px; font-weight: 700; line-height: 1.05; }
+  .shead .sub { font-size: 13px; color: var(--muted); }
+  .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--text); flex: none; }
+  .round:hover { background: #2A3753; }
+
+  .duo { display: grid; grid-template-columns: 1fr 146px; gap: 8px; padding: 12px 14px 0; }
+  .card { background: var(--card); border-radius: 14px; }
+  .duo .card { display: flex; align-items: center; justify-content: center; padding: 6px; height: 150px; }
+  .duo .bodies { gap: 4px; }
+  .duo .bodies svg { width: 64px; }
+  .anim-svg { display: block; width: 100%; height: auto; }
+  .bodies { display: flex; justify-content: center; }
+  .bodies svg { display: block; height: auto; }
+  .legend-line { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 12px 18px 0; font-size: 13px; color: var(--muted); }
+  .legend-line span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; background: var(--red); flex: none; }
+  .dot.s { opacity: .5; }
+
+  .fullv { bottom: 0; overflow-y: auto; scrollbar-width: none; }
+  .fullv::-webkit-scrollbar { display: none; }
+  .fullv .shead { padding: 12px 18px 4px 8px; }
+  .fullv .shead .title { font-size: 28px; }
+  .fbody { padding: 8px 14px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .label { font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 4px -4px; }
+  .fullv .card { padding: 10px; }
+  .phases { display: flex; justify-content: center; gap: 8px; margin-top: 2px; }
+  .phase { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--faint); transition: all .25s; }
+  .phase.on { color: var(--text); border-color: var(--text); }
+  .fullv .bodies { justify-content: space-around; }
+  .fullv .bodies figure { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .fullv .bodies svg { width: 122px; }
+  .fullv figcaption { font-size: 12px; color: var(--faint); letter-spacing: .04em; }
+  .legend { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 0 6px 4px; }
+  .legend .row { display: flex; align-items: baseline; gap: 10px; font-size: 15px; }
+  .legend .row .dot { transform: translateY(1px); }
+  .legend em { font-style: normal; color: var(--muted); font-size: 13px; min-width: 88px; }
+  .legend b { font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="note">Boceto v3 · solo está dibujado Press banca<br>Toca ⓘ para abrir la ficha · la flecha la amplía · toca fuera para cerrarla</div>
+
+<div class="phone">
+  <div class="status"><span>9:41</span><span>▮▮▮ 85%</span></div>
+  <div class="screen">
+    <div class="today">
+      <div class="date">Miércoles 23 dic</div>
+      <div class="dayname"><i></i><h1 class="cond">Empuje</h1></div>
+      <div class="thead"><span>Ejercicio</span><span>Series</span><span>Reps</span><span>Peso</span></div>
+      <div class="tr"><div><div class="name">Press banca <button class="info live" id="open" aria-label="Ver ficha">ⓘ</button></div><div class="gear">Barra</div></div><div class="n">4</div><div class="n">8</div><div class="n">60</div></div>
+      <div class="tr"><div><div class="name">Press inclinado <span class="info">ⓘ</span></div><div class="gear">Mancuernas</div></div><div class="n">3</div><div class="n">10</div><div class="n">22</div></div>
+      <div class="tr"><div><div class="name">Press militar <span class="info">ⓘ</span></div><div class="gear">Barra</div></div><div class="n">3</div><div class="n">8</div><div class="n">40</div></div>
+      <div class="tr"><div><div class="name">Elevaciones laterales <span class="info">ⓘ</span></div><div class="gear">Mancuernas</div></div><div class="n">3</div><div class="n">15</div><div class="n">8</div></div>
+      <div class="tr"><div><div class="name">Extensión de tríceps <span class="info">ⓘ</span></div><div class="gear">Polea</div></div><div class="n">3</div><div class="n">12</div><div class="n">25</div></div>
+    </div>
+    <div class="nav"><div class="on"><b></b>Hoy</div><div><b></b>Calendario</div><div><b></b>Plantillas</div></div>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet">
+      <!-- Pequeña -->
+      <div class="view compact">
+        <div class="handle"></div>
+        <div class="shead">
+          <div class="t"><div class="title cond">Press banca</div><div class="sub">Barra</div></div>
+          <button class="round" id="expand" aria-label="Ampliar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+        </div>
+        <div class="duo">
+          <div class="card" id="anim-small"></div>
+          <div class="card bodies"><svg class="front" viewBox="0 0 120 252"></svg><svg class="back" viewBox="0 0 120 252"></svg></div>
+        </div>
+        <div class="legend-line">
+          <span><i class="dot"></i>Pecho</span>
+          <span><i class="dot s"></i>Hombro frontal, Tríceps</span>
+        </div>
+      </div>
+
+      <!-- Pantalla completa -->
+      <div class="view fullv">
+        <div class="shead">
+          <button class="round" id="collapse" aria-label="Reducir" style="background:none">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="t"><div class="title cond">Press banca</div><div class="sub">Barra</div></div>
+        </div>
+        <div class="fbody">
+          <div class="label cond">Movimiento</div>
+          <div class="card">
+            <div id="anim-big"></div>
+            <div class="phases"><div class="phase ph-start">Inicio</div><div class="phase ph-end">Final</div></div>
+          </div>
+          <div class="label cond">Músculos</div>
+          <div class="card">
+            <div class="bodies">
+              <figure><svg class="front" viewBox="0 0 120 252"></svg><figcaption>Delante</figcaption></figure>
+              <figure><svg class="back" viewBox="0 0 120 252"></svg><figcaption>Detrás</figcaption></figure>
+            </div>
+            <div class="legend">
+              <div class="row"><i class="dot"></i><em>Principal</em><b>Pecho</b></div>
+              <div class="row"><i class="dot s"></i><em>Secundarios</em><b>Hombro frontal, Tríceps</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ======================= Cuerpo ======================= */
+// Proporción de 8 cabezas (cabeza = 30). Se dibuja la mitad izquierda; la derecha es su reflejo.
+
+/** Curva suave que pasa por los puntos (Catmull-Rom). */
+function smooth(pts) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(2)},${c1[1].toFixed(2)} ${c2[0].toFixed(2)},${c2[1].toFixed(2)} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+
+// Contorno (solo se traza; cubre el borde entre músculos). Tres tramos: brazo exterior, interior + pierna exterior, pierna interior.
+const CONTOUR = [
+  [[55,31],[54.4,39],[46,42.5],[38,44.6],[31.5,46.5],[28,51],[26.4,58],[25.6,64],[24.6,72],[23.4,80.2],[22.4,87],[21.6,92.5],
+   [19.6,99],[18.2,106],[17.6,112],[16.8,120],[16,126],[15.6,130.5]],
+  [[22.4,131.6],[24.4,124.6],[26.6,117],[28.6,110],[30.8,104],[32,98.5],[32.4,94.6],[34.4,87],[36.2,80],[38,72],[39.6,66.5],[41,64.6],
+   [41.8,70],[42,76],[42.6,82],[43.4,88],[42.8,94],[41.6,100],[40,107],[38.6,116],[38.8,126],[39.6,138],[41,150],[42.6,162],
+   [43.8,172],[44.4,178],[44,184],[42.6,192],[42.4,200],[43.2,210],[44.6,220],[45.8,228],[46.2,232]],
+  [[52.6,232],[53,224],[54,214],[55,204],[55.2,196],[54.4,188],[53.4,182],[53.2,176],[53.6,168],[54.6,156],[55.8,144],[57,134],[59.4,125],[60.4,124.6]],
+].map(smooth);
+
+// Cabeza, manos y pies: solo silueta, como en las láminas de anatomía.
+const HEAD = "M60,4 C66.6,4 70.8,9.6 70.8,17 C70.8,22.4 69.4,26.6 67,29.6 C65,32 62.6,33.4 60,33.4 C57.4,33.4 55,32 53,29.6 C50.6,26.6 49.2,22.4 49.2,17 C49.2,9.6 53.4,4 60,4 Z";
+const HAND = "M15.6,130.4 C14.2,133.6 13,137 12.6,139.6 C11.2,141.4 9.6,143.8 8.8,146 C8.6,147.4 9.8,147.6 10.6,146.6 " +
+  "C11.6,145.2 12.6,143.8 13.6,142.6 C13.2,146 12.8,149.4 12.8,152.4 C12.8,154 14.4,154.2 14.8,152.8 L15.2,149.6 " +
+  "C15.4,152.4 15.6,154.6 16,155.6 C16.6,156.6 17.8,156 17.8,154.8 L17.6,150 C18.2,152.4 18.8,154 19.4,154.6 " +
+  "C20.2,155.2 21,154.4 20.8,153.2 L19.6,148.6 C20.4,150.2 21.2,151.4 21.8,151.8 C22.6,152.2 23.2,151.4 22.8,150.4 " +
+  "C22.4,146 22.4,140 22.6,134 C22.6,133 22.6,132.2 22.4,131.6 Z";
+const FOOT_FRONT = "M46.2,231.6 C45.6,236 44.4,240.4 43.4,243.4 C42.8,245.2 43.2,246.8 45,247.2 C47.6,247.8 51.4,247.8 53.6,247 C55,246.4 55.2,245 54.6,243.4 C53.8,240 53,236 52.6,231.6 Z";
+const FOOT_BACK = "M46.4,231.6 C46,236 45.4,240.6 45.2,244 C45.2,246.4 47,247.6 49.4,247.6 C51.8,247.6 53.2,246.4 53.2,244 C53,240.6 52.6,236 52.4,231.6 Z";
+
+const DELT_LAT = "M37.4,45.6 C32.6,46.4 29.4,49 27.8,53 C26.6,57 26,61.4 25.8,65.6 C26.4,67.4 27.2,69 28.2,70 C28.6,63 30.2,55 33.8,48.8 C35,47.6 36.2,46.6 37.4,45.6 Z";
+const DELT_IN = "M38.8,46.2 C35,49.6 32.4,54.4 31.2,59.6 C30.4,63 29.8,66.6 29.6,69.8 C31.4,68.2 33.2,66 34.6,63.8 C36,59 37.8,53.4 41,48 C40.2,47.2 39.4,46.6 38.8,46.2 Z";
+const FORE_OUT = "M22.4,94.4 C20.6,99 19.2,104.6 18.6,110 C18,115.6 17.4,121 17,126.6 L19.2,126.6 C20,121 21.2,115.6 22.4,110.6 C23.6,105.6 25.2,100.4 26.4,95.6 C25,95 23.6,94.6 22.4,94.4 Z";
+const FORE_IN = "M27.4,96.4 C25.8,101 24.4,106.6 23.2,112 C22.2,117 21.2,122 20.4,127 L22.4,127.4 C24,122.4 25.8,117.4 27.4,112.8 C29,108.4 30.4,103.4 31.4,98 C30,97.2 28.7,96.6 27.4,96.4 Z";
+
+const FRONT = [
+  ["cuello", "M55.8,30.4 C56.6,34.6 57.6,38.2 59.2,41.6 L59.6,41.4 C59.4,37.6 58.8,34 58.2,30.4 Z"],
+  ["trapecio", "M54.4,35 C52,38.8 46.4,41.8 38.6,44.2 C45,44.8 51.4,44.2 56.6,43.2 C55.6,40.6 55,37.8 54.4,35 Z"],
+  ["hombro-lat", DELT_LAT],
+  ["hombro-ant", DELT_IN],
+  ["pecho-sup", "M58.6,45.4 L58.6,52.2 C52.6,52.4 46.4,53.8 40,56.6 C40.8,53.4 41.8,50.6 42.8,48.4 C47.6,46.2 53.2,45.2 58.6,45.4 Z"],
+  ["pecho", "M58.6,53.8 L58.6,65.6 C55.4,67.6 50.8,68.4 46.4,67.6 C42,66.8 38.4,65.2 36,63.4 C37,61.6 38,59.8 39.2,58.2 C45.6,55.4 52,54 58.6,53.8 Z"],
+  ["serrato", "M42,68 L46.8,70 L46,72.2 L42.2,71.2 Z"],
+  ["serrato", "M42.4,72.8 L47.6,74.2 L46.8,76.6 L42.6,76 Z"],
+  ["serrato", "M42.8,77.6 L48.2,78.6 L47.2,81 L43,80.8 Z"],
+  ["oblicuos", "M51,69.4 C51.4,78 51.6,88 51.4,99.6 C48.6,101.6 45.4,101.6 42.6,99.8 C42.8,95 43.2,91 43.4,88 C43,86 42.8,84 42.8,82.4 L48.6,82 L49.4,78.2 L48.8,74.6 L48,71 L47.8,69.6 C49,69.5 50,69.4 51,69.4 Z"],
+  ["abdominales", [52.4, 68.8, 6.4, 6.8]],
+  ["abdominales", [52.2, 76.8, 6.6, 6.8]],
+  ["abdominales", [52.2, 84.8, 6.6, 6.8]],
+  ["abdominales", "M52.4,93 L58.8,93 L58.8,113 C56.6,111.6 54.8,108.6 53.6,104.6 C53,101 52.6,97 52.4,93 Z"],
+  ["braquial", "M26,71.6 C24.8,76 24.2,81 24,86 C24,88 24.2,90 24.6,91.4 C24.8,86 25.2,81 26.4,76.6 C27,74.6 27.8,73 28.8,71.8 C28,71.2 27,71.2 26,71.6 Z"],
+  ["biceps", "M30.6,72 C33,70.4 34.6,68.8 35.8,67.4 C36.2,70 36.2,73 35.8,75.6 C35.4,79.6 33.8,83.4 31.6,87.2 C30.6,88.8 29.8,90 29,91 L26.2,90.6 C25.8,87.6 25.8,84 26.4,80.4 C27,77.2 28.4,74.4 30.6,72 Z"],
+  ["antebrazo", FORE_OUT],
+  ["antebrazo", FORE_IN],
+  ["abductores", "M41.4,103.4 C40.2,108 39.2,113 38.9,118.6 C39,121 39.4,123.4 40,125.6 C41.8,120.4 43.4,114.4 44.8,108.6 C43.8,106.6 42.6,105 41.4,103.4 Z"],
+  ["sartorio", "M43.8,104.4 C45,107 46,109.6 46.6,112.4 C48.4,122 50.6,134 52.4,146 C53,150 53.6,154 54,158.4 C54.6,154 54.6,149 54.2,144 C53.6,136 52.4,128 51.4,121 C50,113 48.4,108 46.4,103.6 Z"],
+  ["cuadriceps", "M45.2,115.4 C43.6,126 43.2,140 44.6,154 C45.4,161 46.2,166.4 47,170 L48.6,170 C49,163 49.4,156 49.6,148 C49.8,138 48.8,127 46.6,117 C46.2,116.4 45.7,115.9 45.2,115.4 Z"],
+  ["cuadriceps", "M39.4,128 C39.4,140 40.4,152 42.4,164 C43,168 43.8,171.6 44.8,174.4 L46.8,174.4 C45,168 43.6,161 42.8,153 C42,143 42,133 42.6,124.4 C41.4,125.4 40.4,126.6 39.4,128 Z"],
+  ["cuadriceps", "M51,153.6 C50.4,158 50.2,164 50.6,169.4 C51,172.6 51.8,174.4 52.8,174.6 C53.4,172 53.6,168.6 53.4,165 C53.2,161.6 52.8,158 52.2,155 C51.8,154.4 51.4,154 51,153.6 Z"],
+  ["aductores", "M52.6,117.2 C55,119.6 57.2,121.8 58.8,124.6 C58,130.6 57,136.4 55.6,142 C55.4,136 54.8,130 53.8,124.4 C53.4,121.6 53,119.4 52.6,117.2 Z"],
+  ["tibial", "M43.6,187 C42.8,194 42.8,204 44,214 C44.8,219 46,223.6 47.4,227.4 L49,227.4 C48.4,220 48.2,212 48.4,204 C48.6,197 48.8,191 48.6,185.6 C46.8,185.8 45.2,186.2 43.6,187 Z"],
+  ["gemelos", "M50.4,186 C50,193 50.2,201 51.2,209 C51.6,211.6 52.6,213 53.6,212.6 C54.8,207 55.4,200 55,193.4 C54.6,190 53.8,187.6 52.6,185.8 C51.8,185.8 51.1,185.9 50.4,186 Z"],
+  ["gemelos", "M51.8,214.6 C51.4,219 51.4,223.4 51.8,227.4 L52.8,227.4 C53.4,223 53.8,218.6 54,214.4 C53.2,214.8 52.5,214.8 51.8,214.6 Z"],
+];
+
+const BACK = [
+  ["trapecio", "M60.6,27 L56.2,28.6 C55.6,32.6 54.4,36.4 52,39 C48.6,41.4 43.8,43 38.6,44.2 C43.4,46 47.6,48.6 50.2,52.4 C52.6,57 54.6,64 56.2,72 C57.4,78 58.2,84 58.8,90 L60.6,91.6 Z"],
+  ["hombro-lat", DELT_LAT],
+  ["hombro-post", DELT_IN],
+  ["redondo", "M42.4,49.4 C45.6,50.6 48.2,52.6 49.8,55 C51.4,58.6 52.6,62 53.4,65 C48.4,65.2 43,64 37.6,62 C38.2,57.6 39.8,53 42.4,49.4 Z"],
+  ["redondo", "M41.6,66.2 C45.6,67 49.6,67.2 54,66.8 C53.4,68.8 52.2,70.4 50.4,71.4 C47.2,71.2 44.4,70.6 42,69.8 C41.8,68.6 41.7,67.4 41.6,66.2 Z"],
+  ["dorsal", "M42.4,71.6 C46.4,72.8 50.6,73.4 54.8,73 C55.8,78 56.6,84 57.2,90 C57.4,93 57.4,95 56.8,96.6 C54.4,98.8 51.2,100.4 47.6,101 C45.4,96 43.8,90 43,84.4 C42.6,80 42.4,75.8 42.4,71.6 Z"],
+  ["lumbares", "M58.8,96.4 L58.8,112 C56.4,112.6 54,112.4 52,111.6 C52.4,108 53,105.4 53.4,103 C55,101.4 57,99.6 58.8,96.4 Z"],
+  ["triceps", "M32.4,69.6 C33.8,68.4 35.4,67.4 37.2,66.8 C37.6,69.6 37.4,72.6 36.8,75.6 C36,79.6 34.8,83.4 33.2,87 C32.4,88.6 31.6,89.6 30.6,90.4 C30.2,86 30.2,81.6 30.6,77.6 C31,74.8 31.6,72 32.4,69.6 Z"],
+  ["triceps", "M26.4,72 C27.6,71.6 28.8,71.4 29.8,71.6 C29.6,75.6 29.4,79.6 28.8,83.6 C28.4,86 27.6,88.4 26.6,90.4 C25.4,88.6 24.8,86.4 24.6,84 C24.6,79.8 25.2,75.8 26.4,72 Z"],
+  ["antebrazo", FORE_OUT],
+  ["antebrazo", FORE_IN],
+  ["gluteo-medio", "M41.8,104.4 C45,103.6 48.4,103.6 51.2,104.4 C49,106.8 46.8,108.8 44.2,111.2 C42.8,109.4 42,107.2 41.8,104.4 Z"],
+  ["gluteos", "M58.8,114.4 L58.8,131 C54.4,134 48.4,134.2 43.4,131 C41.2,127 40.6,122 41.2,117.4 C41.6,115 42.4,113.6 44,112.6 C46.6,110.6 48.8,109 51,107.8 C50.8,110.6 51.8,112.6 53.2,113.4 C55,114 56.8,114.2 58.8,114.4 Z"],
+  ["isquios", "M41.4,136.4 C41,147 41.8,158 43.6,168 C44.2,172 45,175.4 46,178 L47.6,178 C47.2,170 47.2,160 47.8,150 C48.2,145 48.6,140 48.8,135.8 C46.2,136.4 43.8,136.6 41.4,136.4 Z"],
+  ["isquios", "M50.6,135.8 C50.4,145 50.6,156 51.2,166 C51.6,171 52,175 52.4,178 L53,178 C53.2,172 53.4,166 53.8,160 C54.4,152 55.2,145 56.4,137 C54.6,136.8 52.6,136.4 50.6,135.8 Z"],
+  ["gemelos", "M44.6,186 C43,192 42.6,199 43.4,206 C43.8,209 44.6,211 45.6,212 C46.8,211.4 47.6,210 48,208 C48.4,201 48.4,193 48,186 C46.8,185.8 45.7,185.8 44.6,186 Z"],
+  ["gemelos", "M49.6,186 C49.4,194 49.4,202 50,210 C50.4,213 51.4,214.6 52.4,214.4 C53.8,212 54.8,207 55,201 C55.2,196 54.8,191 53.6,186.4 C52.2,186 50.9,185.9 49.6,186 Z"],
+  ["gemelos", "M44.6,214.6 C45.8,214.8 47,214.2 48,213 C48.6,215.4 50,216.8 51.6,217 C51.2,220.6 50.8,224 50.4,227.6 L47.2,227.6 C46.4,223 45.4,218.6 44.6,214.6 Z"],
+];
+
+const BODY_C = { idle: "#4A5C7E", red: "#FF5247", skin: "#243049", line: "#7D8CA8" };
+
+/** Ensancha un poco las piernas (de la cadera para abajo), para que no queden tan finas. */
+function warp(d) {
+  return d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (all, xs, ys) => {
+    const x = +xs, y = +ys;
+    if (x < 36) return all;
+    const s = 1 + 0.09 * Math.min(1, Math.max(0, (y - 104) / 18));
+    return `${(48.2 + (x - 48.2) * s).toFixed(2)},${y}`;
+  });
+}
+
+function drawBody(svg, shapes, work, back) {
+  const mirror = 'transform="matrix(-1 0 0 1 120 0)"';
+  const both = el => el + el.replace(/\/>$/, ` ${mirror}/>`);
+  const one = (s, a) => Array.isArray(s)
+    ? `<rect x="${s[0]}" y="${s[1]}" width="${s[2]}" height="${s[3]}" rx="2" ${a}/>`
+    : `<path d="${warp(s)}" ${a}/>`;
+  const outline = `fill="${BODY_C.skin}" stroke="${BODY_C.line}" stroke-width="0.7" stroke-linejoin="round"`;
+  let out = "";
+  for (const c of CONTOUR) out += both(`<path d="${warp(c)}" fill="none" stroke="${BODY_C.idle}" stroke-width="1.3" stroke-linecap="round"/>`);
+  for (const [m, s] of shapes) {
+    const level = work[m];
+    const a = `fill="${level ? BODY_C.red : BODY_C.idle}"${level === "s" ? ' fill-opacity="0.55"' : ""}`;
+    out += both(one(s, a));
+  }
+  out += both(`<path d="${HAND}" ${outline}/>`);
+  out += both(`<path d="${warp(back ? FOOT_BACK : FOOT_FRONT)}" ${outline}/>`);
+  if (!back) out += both(`<ellipse cx="48.8" cy="179.6" rx="3" ry="3.6" fill="none" stroke="${BODY_C.line}" stroke-width="0.6"/>`);
+  out += `<path d="${HEAD}" ${outline}/>`;
+  svg.innerHTML = out;
+}
+
+// Press banca: pecho principal; hombro frontal y tríceps secundarios.
+const WORK_FRONT = { "pecho": "p", "pecho-sup": "p", "hombro-ant": "s" };
+const WORK_BACK = { "triceps": "s" };
+document.querySelectorAll("svg.front").forEach(s => drawBody(s, FRONT, WORK_FRONT, false));
+document.querySelectorAll("svg.back").forEach(s => drawBody(s, BACK, WORK_BACK, true));
+
+/* ======================= Muñeco ======================= */
+// Sencillo, como el primero, con proporciones de una persona real (cabeza = 24).
+const CARD = "#1F2A40", FIG = "#C9D4E6", FAR = "#66758F", BENCH = "#3A4865", PLATE = "#56688A";
+
+function animMarkup(viewBox) {
+  return `<svg class="anim-svg" viewBox="${viewBox}">
+    <line x1="40" y1="176" x2="270" y2="176" stroke="#33415C" stroke-width="2" stroke-linecap="round"/>
+    <rect x="82" y="136" width="6" height="38" rx="2" fill="${BENCH}"/>
+    <rect x="168" y="136" width="6" height="38" rx="2" fill="${BENCH}"/>
+    <rect x="72" y="171" width="26" height="5" rx="2.5" fill="${BENCH}"/>
+    <rect x="158" y="171" width="26" height="5" rx="2.5" fill="${BENCH}"/>
+    <rect x="64" y="129" width="126" height="8" rx="4" fill="${BENCH}"/>
+    <line class="bpath" stroke="#7F8DA6" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round"/>
+    <g class="plate"><circle r="24" fill="none" stroke="${PLATE}" stroke-width="7"/><circle r="4" fill="${PLATE}"/></g>
+    <g stroke="${FAR}" stroke-linecap="round" fill="none">
+      <line x1="166" y1="120" x2="216" y2="124" stroke-width="14"/>
+      <line x1="216" y1="124" x2="223" y2="170" stroke-width="10"/>
+      <line x1="219" y1="174" x2="242" y2="174" stroke-width="6"/>
+    </g>
+    <g stroke="${FIG}" stroke-linecap="round" fill="none">
+      <line x1="160" y1="118" x2="208" y2="122" stroke-width="15"/>
+      <line x1="208" y1="122" x2="215" y2="169" stroke-width="11"/>
+      <line x1="211" y1="173" x2="234" y2="173" stroke-width="6.5"/>
+      <line x1="89" y1="118" x2="99" y2="116.5" stroke-width="9"/>
+    </g>
+    <path fill="${FIG}" d="M98,110 C101,106 107,104 114,103 C122,102.2 130,104.6 138,108.6 C146,111.6 155,112 162,112.6 C168,113.4 171,118 169.6,123.4 L168,129 L101,129 C96.4,127.6 95,121 96,116 C96.6,113.4 97.2,111.6 98,110 Z"/>
+    <ellipse cx="78" cy="117.5" rx="12.5" ry="10.5" fill="${FIG}"/>
+    <path fill="${BODY_C.red}" d="M106,106.4 C112,104.4 119,103.8 126,104.6 C131,105.2 135,106.6 137.6,108.4 C130,111.6 116,112 106.6,110.6 Z"/>
+    <g stroke="${CARD}" stroke-linecap="round"><line class="upper" stroke-width="15"/><line class="fore" stroke-width="13.5"/></g>
+    <circle class="hand" r="7.5" fill="${CARD}"/>
+    <g stroke="${FIG}" stroke-linecap="round"><line class="upper" stroke-width="11"/><line class="fore" stroke-width="9.5"/></g>
+    <circle class="hand" r="5.2" fill="${FIG}"/>
+  </svg>`;
+}
+
+document.getElementById("anim-small").innerHTML = animMarkup("52 22 206 158");
+document.getElementById("anim-big").innerHTML = animMarkup("44 18 222 162");
+
+const S = { x: 103, y: 114 }, L = 33;
+const B0 = { x: 104, y: 49.3 }, B1 = { x: 124, y: 98.5 };
+document.querySelectorAll(".bpath").forEach(l => {
+  l.setAttribute("x1", B0.x); l.setAttribute("y1", B0.y); l.setAttribute("x2", B1.x); l.setAttribute("y2", B1.y);
+});
+
+/** Codo para que la mano llegue a B, con el brazo doblado hacia los pies. */
+function elbow(B) {
+  const dx = B.x - S.x, dy = B.y - S.y;
+  const d = Math.min(Math.hypot(dx, dy), 2 * L - 0.01);
+  const ux = dx / d, uy = dy / d, a = d / 2, h = Math.sqrt(L * L - a * a);
+  return { x: S.x + ux * a - uy * h, y: S.y + uy * a + ux * h };
+}
+
+const parts = {
+  upper: [...document.querySelectorAll(".upper")], fore: [...document.querySelectorAll(".fore")],
+  hand: [...document.querySelectorAll(".hand")], plate: [...document.querySelectorAll(".plate")],
+  start: [...document.querySelectorAll(".ph-start")], end: [...document.querySelectorAll(".ph-end")],
+};
+
+function pose(p) {
+  const B = { x: B0.x + (B1.x - B0.x) * p, y: B0.y + (B1.y - B0.y) * p };
+  const E = elbow(B);
+  parts.upper.forEach(e => { e.setAttribute("x1", S.x); e.setAttribute("y1", S.y); e.setAttribute("x2", E.x); e.setAttribute("y2", E.y); });
+  parts.fore.forEach(e => { e.setAttribute("x1", E.x); e.setAttribute("y1", E.y); e.setAttribute("x2", B.x); e.setAttribute("y2", B.y); });
+  parts.hand.forEach(e => { e.setAttribute("cx", B.x); e.setAttribute("cy", B.y); });
+  parts.plate.forEach(e => e.setAttribute("transform", `translate(${B.x} ${B.y})`));
+  parts.start.forEach(e => e.classList.toggle("on", p < 0.08));
+  parts.end.forEach(e => e.classList.toggle("on", p > 0.92));
+}
+
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+// Arriba quieto, baja despacio, pausa en el pecho, sube.
+const HOLD_TOP = 700, DOWN = 1400, HOLD_BOTTOM = 250, UP = 950;
+const CYCLE = HOLD_TOP + DOWN + HOLD_BOTTOM + UP;
+function frame(now) {
+  let t = now % CYCLE, p;
+  if (t < HOLD_TOP) p = 0;
+  else if ((t -= HOLD_TOP) < DOWN) p = ease(t / DOWN);
+  else if ((t -= DOWN) < HOLD_BOTTOM) p = 1;
+  else p = 1 - ease((t - HOLD_BOTTOM) / UP);
+  pose(p);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ======================= Ventana ======================= */
+const sheet = document.getElementById("sheet"), scrim = document.getElementById("scrim");
+document.getElementById("expand").onclick = () => sheet.classList.add("full");
+document.getElementById("collapse").onclick = () => sheet.classList.remove("full");
+scrim.onclick = () => { sheet.classList.add("hidden"); sheet.classList.remove("full"); scrim.classList.add("off"); };
+document.getElementById("open").onclick = () => { sheet.classList.remove("hidden"); scrim.classList.remove("off"); };
+</script>
+</body>
+</html>

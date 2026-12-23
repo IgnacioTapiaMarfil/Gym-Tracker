@@ -35,7 +35,7 @@ class GymCsvTest {
     fun writesSemicolonsCommaDecimalsAndBomForExcel() {
         val text = GymCsv.write(sample)
         assertTrue(text.startsWith("\uFEFFHoja;Tipo;Fecha;Nombre"))
-        assertTrue(text.contains(";6;82,5;;No\r\n"))
+        assertTrue(text.contains(";6;82,5;;No;;\r\n"))
         assertTrue(text.contains("\"Agarre \"\"cerrado\"\"; ojo hombro\""))
     }
 
@@ -100,5 +100,27 @@ class GymCsvTest {
         } catch (e: ImportException) {
             assertTrue("«${e.message}» debería contener «$contains»", e.message!!.contains(contains))
         }
+    }
+
+    @Test
+    fun customMusclesTravelWithTheFile() {
+        val muscles = mapOf(
+            exerciseKey("Sentadilla", "Barra") to MuscleSelection(setOf(Muscle.CUADRICEPS), setOf(Muscle.GLUTEOS, Muscle.ADUCTORES)),
+        )
+        val text = GymCsv.write(sample, muscles)
+        assertTrue(text.contains(";Cuádriceps;Glúteos, Aductores\r\n"))
+        val back = GymCsv.readAll(text)
+        assertEquals(sample, back.sheets)
+        assertEquals(muscles, back.muscles)
+    }
+
+    @Test
+    fun filesWithoutMuscleColumnsStillImport() {
+        // Un archivo exportado antes de que existieran las columnas de músculos.
+        val lines = GymCsv.write(sample).split("\r\n").filter { it.isNotEmpty() }
+            .map { it.removeSuffix(";;").replace(";Músculos principales;Músculos secundarios", "") }
+        val back = GymCsv.readAll(lines.joinToString("\r\n"))
+        assertEquals(sample, back.sheets)
+        assertTrue(back.muscles.isEmpty())
     }
 }

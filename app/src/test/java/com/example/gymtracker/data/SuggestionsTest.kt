@@ -50,3 +50,16 @@ class SuggestionsTest {
         assertNotEquals(exerciseKey("Press banca", "Barra"), exerciseKey("Press banca", "Mancuernas"))
     }
 }
+
+class CatalogSuggestionsTest {
+    @Test
+    fun aliasesFindTheExerciseAndUsedOnesGoFirst() {
+        val used = listOf(ExerciseSuggestion("Aperturas", "Mancuernas", ExerciseKind.STRENGTH))
+        val all = withCatalog(used, ExerciseCatalog.suggestions)
+        // "Aperturas | Mancuernas" ya está usado: no sale repetido.
+        assertEquals(1, all.count { it.name == "Aperturas" && it.gear == "Mancuernas" })
+        assertEquals(used.first(), all.first())
+        val found = matchSuggestions("contrac", all)
+        assertEquals(listOf("Aperturas|Máquina"), found.map { it.name + "|" + it.gear }.take(1))
+    }
+}

@@ -320,14 +320,41 @@ class GymRepository(private val db: GymDatabase) {
         dao.lastNoteBefore(exerciseName.trim(), gear, before.toEpochDay())
             ?.let { PastNote(it.note.trim(), LocalDate.ofEpochDay(it.date)) }
 
+    // --- Músculos de los ejercicios propios ---
+
+    /** Por [exerciseKey], los músculos que el usuario marcó en sus ejercicios propios. */
+    fun observeCustomMuscles(): Flow<Map<String, MuscleSelection>> =
+        dao.observeCustomMuscles().map { rows -> rows.associate { it.key to it.toSelection() } }
+
+    suspend fun allCustomMuscles(): Map<String, MuscleSelection> =
+        dao.allCustomMuscles().associate { it.key to it.toSelection() }
+
+    /** Guarda los músculos de un ejercicio propio; sin ninguno marcado, los borra. */
+    suspend fun setCustomMuscles(name: String, gear: String, muscles: MuscleSelection) {
+        val key = exerciseKey(name, gear)
+        if (muscles.isEmpty) dao.deleteCustomMuscles(key)
+        else dao.upsertCustomMuscles(muscles.toEntity(key))
+    }
+
+    private fun CustomMusclesEntity.toSelection() =
+        MuscleSelection(MuscleSelection.decode(primary), MuscleSelection.decode(secondary))
+
+    private fun MuscleSelection.toEntity(key: String) =
+        CustomMusclesEntity(key, MuscleSelection.encode(primary), MuscleSelection.encode(secondary))
+
     // --- Exportar e importar ---
 
     /** Todos los días (por fecha) y después todas las plantillas. */
     suspend fun allSheets(): List<Sheet> = dao.allSheets().map { it.toModel() }
 
-    /** Sustituye todo lo que hay en la app por [sheets]. Si algo falla, no cambia nada. */
-    suspend fun replaceAll(sheets: List<Sheet>) {
+    /**
+     * Sustituye todo lo que hay en la app por [sheets] y los músculos de los ejercicios propios por [muscles].
+     * Si algo falla, no cambia nada.
+     */
+    suspend fun replaceAll(sheets: List<Sheet>, muscles: Map<String, MuscleSelection> = emptyMap()) {
         db.withTransaction {
+            dao.deleteAllCustomMuscles()
+            dao.upsertCustomMuscles(muscles.filterValues { !it.isEmpty }.map { (key, m) -> m.toEntity(key) })
             dao.deleteAllSheets()
             for (s in sheets) {
                 val sheetId = dao.insertSheet(

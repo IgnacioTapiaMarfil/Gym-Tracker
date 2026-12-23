@@ -46,8 +46,11 @@ data class WorkSet(
 /** La nota que tenía un ejercicio la última vez que se le puso una. */
 data class PastNote(val text: String, val date: LocalDate)
 
-/** Un ejercicio ya usado que se ofrece al escribir el nombre de uno nuevo. */
-data class ExerciseSuggestion(val name: String, val gear: String, val kind: Int)
+/**
+ * Un ejercicio que se ofrece al escribir el nombre de uno nuevo: uno ya usado o uno de la lista.
+ * [aliases] son otros nombres con los que también se encuentra.
+ */
+data class ExerciseSuggestion(val name: String, val gear: String, val kind: Int, val aliases: List<String> = emptyList())
 
 object Gear {
     const val BARBELL = "Barra"
@@ -90,18 +93,24 @@ fun searchKey(text: String): String =
 fun matchSuggestions(query: String, all: List<ExerciseSuggestion>, gear: String? = null, limit: Int = 4): List<ExerciseSuggestion> {
     val q = searchKey(query)
     if (q.isEmpty()) return emptyList()
+    fun rank(key: String): Int = when {
+        key.startsWith(q) -> 0
+        key.split(' ').any { it.startsWith(q) } -> 1
+        q in key -> 2
+        else -> 3
+    }
     return all
-        .map { it to searchKey(it.name) }
-        .filter { (s, key) -> q in key && !(key == q && (gear == null || s.gear == gear)) }
-        .sortedBy { (_, key) ->
-            when {
-                key.startsWith(q) -> 0
-                key.split(' ').any { it.startsWith(q) } -> 1
-                else -> 2
-            }
-        }
+        .map { s -> s to (listOf(s.name) + s.aliases).map(::searchKey) }
+        .filter { (s, keys) -> keys.any { q in it } && !(keys.any { it == q } && (gear == null || s.gear == gear)) }
+        .sortedBy { (_, keys) -> keys.minOf(::rank) }
         .map { it.first }
         .take(limit)
+}
+
+/** Los ejercicios ya usados y, detrás, los de la lista que no estén ya entre ellos. */
+fun withCatalog(used: List<ExerciseSuggestion>, catalog: List<ExerciseSuggestion>): List<ExerciseSuggestion> {
+    val usedKeys = used.map { searchKey(it.name) + "|" + it.gear }.toSet()
+    return used + catalog.filter { searchKey(it.name) + "|" + it.gear !in usedKeys }
 }
 
 /**

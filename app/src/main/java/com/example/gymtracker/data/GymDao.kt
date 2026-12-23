@@ -2,6 +2,7 @@ package com.example.gymtracker.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -175,4 +176,24 @@ interface GymDao {
 
     @Query("DELETE FROM sets WHERE exerciseId = :exerciseId")
     suspend fun deleteSetsOf(exerciseId: Long)
+
+    // --- Músculos de los ejercicios propios ---
+
+    @Query("SELECT * FROM custom_muscles")
+    fun observeCustomMuscles(): Flow<List<CustomMusclesEntity>>
+
+    @Query("SELECT * FROM custom_muscles")
+    suspend fun allCustomMuscles(): List<CustomMusclesEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomMuscles(row: CustomMusclesEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCustomMuscles(rows: List<CustomMusclesEntity>)
+
+    @Query("DELETE FROM custom_muscles WHERE `key` = :key")
+    suspend fun deleteCustomMuscles(key: String)
+
+    @Query("DELETE FROM custom_muscles")
+    suspend fun deleteAllCustomMuscles()
 }

@@ -7,6 +7,10 @@ import com.example.gymtracker.data.ExerciseSuggestion
 import com.example.gymtracker.data.GymRepository
 import com.example.gymtracker.data.PastNote
 import com.example.gymtracker.data.WorkSet
+import com.example.gymtracker.data.ExerciseCatalog
+import com.example.gymtracker.data.MuscleSelection
+import com.example.gymtracker.data.withCatalog
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,9 +41,18 @@ abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewMod
     private val _editing = MutableStateFlow<SetEditTarget?>(null)
     val editing: StateFlow<SetEditTarget?> = _editing.asStateFlow()
 
-    /** Ejercicios ya usados, para autocompletar el nombre al añadir uno. */
+    /** Ejercicios ya usados y los de la lista, para autocompletar el nombre al añadir uno. */
     val suggestions: StateFlow<List<ExerciseSuggestion>> = repo.observeExerciseSuggestions()
+        .map { withCatalog(it, ExerciseCatalog.suggestions) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Por [com.example.gymtracker.data.exerciseKey], los músculos marcados en ejercicios propios. */
+    val customMuscles: StateFlow<Map<String, MuscleSelection>> = repo.observeCustomMuscles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun setCustomMuscles(name: String, gear: String, muscles: MuscleSelection) {
+        viewModelScope.launch { repo.setCustomMuscles(name, gear, muscles) }
+    }
 
     /** Por id de ejercicio, la última nota que tuvo en un día anterior (solo en los días). */
     open val pastNotes: StateFlow<Map<Long, PastNote>> = MutableStateFlow(emptyMap())
