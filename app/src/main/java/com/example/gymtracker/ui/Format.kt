@@ -114,3 +114,14 @@ fun setsLine(isCardio: Boolean, sets: List<WorkSet>): String {
     }
     return if (sets.all { it.weight == 0.0 }) "$line reps" else line
 }
+
+/** "hoy", "ayer", "hace 5 días", o la fecha corta a partir de 30 días. */
+fun agoText(date: LocalDate, today: LocalDate = LocalDate.now()): String {
+    val days = java.time.temporal.ChronoUnit.DAYS.between(date, today)
+    return when {
+        days <= 0L -> "hoy"
+        days == 1L -> "ayer"
+        days < 30L -> "hace $days días"
+        else -> shortDate(date)
+    }
+}
