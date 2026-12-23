@@ -58,7 +58,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -434,17 +436,26 @@ fun ExerciseDialog(
     }
     var gear by rememberSaveable { mutableStateOf(initialGear.ifBlank { Gear.BARBELL }) }
     var kind by rememberSaveable { mutableIntStateOf(initialKind) }
-    val matches = remember(name.text, suggestions, gear, kind) {
-        matchSuggestions(name.text, suggestions, gear = if (kind == ExerciseKind.CARDIO) "" else gear)
+    // El nombre elegido (de una sugerencia, de la lista o el que ya tenía): la lista no sale
+    // hasta que se vuelve a escribir.
+    var chosen by rememberSaveable { mutableStateOf(initialName.takeIf { it.isNotBlank() }) }
+    val matches = remember(name.text, suggestions, gear, kind, chosen) {
+        if (name.text == chosen) emptyList()
+        else matchSuggestions(name.text, suggestions, gear = if (kind == ExerciseKind.CARDIO) "" else gear)
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     var picking by rememberSaveable { mutableStateOf(false) }
 
+    fun choose(text: String) {
+        name = TextFieldValue(text, TextRange(text.length))
+        chosen = text
+    }
+
     if (picking) {
         CatalogPicker(
             onPick = { e ->
-                name = TextFieldValue(e.name, TextRange(e.name.length))
+                choose(e.name)
                 gear = e.gear
                 kind = ExerciseKind.STRENGTH
                 picking = false
@@ -458,6 +469,9 @@ fun ExerciseDialog(
         containerColor = Gym.Surface,
         title = { Text(title) },
         text = {
+            // El diálogo es otra ventana: su teclado y su foco se cogen aquí dentro.
+            val keyboard = LocalSoftwareKeyboardController.current
+            val focusManager = LocalFocusManager.current
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -488,7 +502,9 @@ fun ExerciseDialog(
                                         .fillMaxWidth()
                                         .height(44.dp)
                                         .clickable(onClickLabel = "Usar ${s.name}") {
-                                            name = TextFieldValue(s.name, TextRange(s.name.length))
+                                            choose(s.name)
+                                            keyboard?.hide()
+                                            focusManager.clearFocus()
                                             kind = s.kind
                                             if (s.kind == ExerciseKind.STRENGTH && s.gear.isNotBlank()) gear = s.gear
                                         }
