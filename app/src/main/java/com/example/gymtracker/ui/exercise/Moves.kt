@@ -50,6 +50,8 @@ object MoveColors {
     const val CARD = 0xFF1F2A40
     const val FLOOR = 0xFF33415C
     const val CABLE = 0xFFA9B5CC
+    /** Carcasa cerrada de la pila de una máquina. */
+    const val HOUSING = 0xFF2C3954
     const val STACK = 0xFF28334B
     const val STACK_EDGE = 0xFF6A7CA3
     const val ROPE = 0xFFC9A46A
@@ -274,23 +276,20 @@ class Move internal constructor(
                         if (abs(farAnchor.x - c2) < 20) line(top2, farAnchor, 1.6f, MoveColors.CABLE)
                     }
                 }
-                // Pila de una máquina: x izquierda, suelo, placas, techo; con link=hand|foot el cable va a la mano o al tobillo
+                // Pila de una máquina (x izquierda, suelo, placas, techo): carcasa cerrada con las placas
+                // asomando y sin cable a la vista, para no confundirla con una polea
                 "stack" -> {
-                    val x = v[0]
                     val fl = v[1]
                     val top = v[3]
-                    val cx = x + 12
-                    line(Pt(x, top), Pt(x, fl), 5f, MoveColors.BENCH)
-                    line(Pt(x + 24, top), Pt(x + 24, fl), 5f, MoveColors.BENCH)
-                    line(Pt(x - 2, top), Pt(x + 26, top), 5f, MoveColors.BENCH)
-                    val outP = plates(cx, fl, v[2].toInt(), top, stackLift)
-                    val p = Pt(cx, top + 7)
-                    line(outP, p, 1.6f, MoveColors.CABLE)
-                    pulley(p)
-                    when (header["link"]) {
-                        "hand" -> line(p, pull, 1.6f, MoveColors.CABLE)
-                        "foot" -> line(p, legN[2], 1.6f, MoveColors.CABLE)
+                    val cx = v[0] + 12
+                    val cnt = v[2].toInt()
+                    line(Pt(cx, top + 12), Pt(cx, fl - 12), 28f, MoveColors.HOUSING)
+                    val lift = stackLift.coerceIn(0f, max(0f, fl - top - cnt * 6 - 26))
+                    for (i in 0 until cnt) {
+                        val y = fl - 8 - i * 6 - if (i >= cnt - 3) lift else 0f
+                        line(Pt(cx - 7, y), Pt(cx + 7, y), 4f, MoveColors.STACK_EDGE)
                     }
+                    line(Pt(cx, fl - 8 - (cnt - 1) * 6 - lift), Pt(cx, top + 14), 2.5f, MoveColors.STACK_EDGE)
                 }
                 // Multipower: dos guías verticales
                 "smith" -> {
@@ -301,19 +300,26 @@ class Move internal constructor(
                     line(Pt(x - 14, v[2] - 2), Pt(x + 14, v[2] - 2), 6f, MoveColors.BENCH)
                 }
                 // Palanca: gira en (px,py) siguiendo la mano (o el tobillo con un 1 al final) con un disco al otro lado
+                // De frente hay brazo a los dos lados
                 "lever" -> {
-                    val p = Pt(v[0], v[1])
-                    val tg = if (v.getOrNull(4) == 1f) legN[2] else pull
-                    val u = unit(p - tg)
-                    val e = p + u * v[2]
-                    line(tg, p, 6f, MoveColors.FRAME2)
-                    line(p, e, 6f, MoveColors.FRAME2)
-                    if (v[3] > 0) {
-                        ring(e + u * 2f, v[3], 6f, MoveColors.PLATE)
-                        dot(e + u * 2f, 3f, MoveColors.STACK_EDGE)
+                    val onFoot = v.getOrNull(4) == 1f
+                    val sides = if (front) listOf(
+                        v[0] to (if (onFoot) legN[2] else armN[2]),
+                        2 * hip.x - v[0] to (if (onFoot) legF[2] else armF[2]),
+                    ) else listOf(v[0] to (if (onFoot) legN[2] else pull))
+                    for ((px, tg) in sides) {
+                        val p = Pt(px, v[1])
+                        val u = unit(p - tg)
+                        val e = p + u * v[2]
+                        line(tg, p, 6f, MoveColors.FRAME2)
+                        if (v[2] > 0) line(p, e, 6f, MoveColors.FRAME2)
+                        if (v[3] > 0) {
+                            ring(e + u * 2f, v[3], 6f, MoveColors.PLATE)
+                            dot(e + u * 2f, 3f, MoveColors.STACK_EDGE)
+                        }
+                        dot(p, 5.5f, MoveColors.PAD)
+                        dot(p, 2f, MoveColors.BENCH)
                     }
-                    dot(p, 5.5f, MoveColors.PAD)
-                    dot(p, 2f, MoveColors.BENCH)
                 }
             }
         }
