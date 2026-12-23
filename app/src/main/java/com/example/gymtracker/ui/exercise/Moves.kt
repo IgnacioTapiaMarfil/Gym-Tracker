@@ -250,6 +250,18 @@ class Move internal constructor(
                     line(e1 + u * -5f, e1 + u * 5f, 6f, color)
                     line(e2 + u * -5f, e2 + u * 5f, 6f, color)
                 }
+                // Asa de máquina: un agarre corto, cruzado al antebrazo
+                "handle" -> {
+                    val u = dir(angleOf(hand - points[1]))
+                    val v = Pt(-u.y, u.x)
+                    line(hand + v * -8f, hand + v * 8f, 5f, color)
+                }
+                // Kettlebell: el asa en la mano y la bola colgando
+                "kb" -> {
+                    val u = dir(angleOf(hand - points[1]))
+                    ring(hand, 5f, 3f, color)
+                    dot(hand + u * 13f, 9f, color)
+                }
             }
         }
 

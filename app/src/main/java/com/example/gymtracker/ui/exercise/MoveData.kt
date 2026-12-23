@@ -145,47 +145,56 @@ start hip 150 164 | torso 180 | hand 155 166 | foot 244.9 159 | toe -85
 end foot 150 69 | toe -175
 @peso_muerto_m <peso_muerto weight=db notrail
 @rack_pull <peso_muerto
-start hip 121 84 | torso -38 | neck 10 | hand 160 126
+start hip 124 82 | torso -38 | neck 10 | hand 160 126
 @encogimientos_b <encogimientos weight=fbar
 @press_militar_sentado <press_hombro_m weight=plate trail
-@press_hombro_maq <press_hombro_m weight=none
+@press_hombro_maq <press_hombro_m weight=handle
 @press_arnold <press_hombro_m
 start hand 150 20 | elbow 1
-@press_banca_maq <press_banca weight=none notrail
-@press_inclinado_maq <press_inclinado weight=none notrail
+@press_banca_maq <press_banca notrail
+scene floor 176 | line 114 0 114 172 4 | line 68 133 186 133 8 | line 85 137 85 172 6 | line 171 137 171 172 6 | line 75 173.5 95 173.5 5 | line 161 173.5 181 173.5 5
+start hand 114 49
+end hand 114 98
+@press_inclinado_maq <press_inclinado notrail
+scene floor 176 | line 124 -30 124 172 4 | line 154 126 92 90 8 | line 152 126 194 126 8 | line 172 130 172 172 6 | line 108 100 108 172 6 | line 98 173.5 118 173.5 5 | line 162 173.5 182 173.5 5
+start hand 124 20
+end hand 124 80
 @press_frances_m <press_frances weight=db
 @curl_polea <curl_barra weight=none cable=185,172
 @laterales_polea <laterales weight=none cable=120,172
-@laterales_maq <laterales weight=none
+@laterales_maq view=front arms=fk elbow=-1 knee=-1 weight=handle
+scene floor 176 | line 150 88 150 176 6 | line 122 88 178 88 10 | line 128 173.5 172 173.5 5
+start hip 150 80 | torso -90 | hand 170 82 | foot 164 170
+end hand 227 24
 @elev_frontales arms=fk elbow=1 knee=-1 weight=db
 scene floor 176
 start hip 150 76 | torso -90 | hand 155 79 | foot 151 170
 end hand 212 16
 @elev_frontales_b <elev_frontales weight=plate
 @elev_frontales_polea <elev_frontales weight=none cable=118,172
-@remo_menton arms=ik elbow=-1 knee=-1 weight=plate
+@remo_menton view=front arms=ik elbow=-1 knee=-1 weight=fbar
 scene floor 176
-start hip 150 76 | torso -90 | hand 157 80 | foot 151 170
-end hand 160 12
+start hip 150 76 | torso -90 | hand 160 80 | foot 166 170
+end hand 162 30
 @remo_menton_m <remo_menton weight=db
-@remo_menton_polea <remo_menton weight=none cable=170,172
+@remo_menton_polea <remo_menton cable=150,176
 @pullover arms=fk elbow=1 knee=-1 weight=db
 scene floor 176 | line 68 133 186 133 8 | line 85 137 85 172 6 | line 171 137 171 172 6 | line 75 173.5 95 173.5 5 | line 161 173.5 181 173.5 5
 start hip 163 117 | torso 183 | neck -12 | hand 106 57 | foot 215 170 | toe 0
 end hand 48 124
 @press_declinado arms=ik elbow=1 knee=-1 weight=plate trail
-scene floor 176 | line 89 147 191 120 8 | line 110 142 110 172 6 | line 175 124 175 172 6 | line 100 173.5 120 173.5 5 | line 165 173.5 185 173.5 5 | dot 222 140 6
-start hip 163 112 | torso 165 | neck -12 | hand 108 60 | foot 222 150 | toe 0
+scene floor 176 | line 89 147 191 120 8 | line 110 142 110 172 6 | line 175 124 175 172 6 | line 100 173.5 120 173.5 5 | line 165 173.5 185 173.5 5 | line 205 122 205 172 6 | dot 212 134 6
+start hip 163 112 | torso 165 | neck -12 | hand 108 60 | foot 214 156 | toe -20
 end hand 126 106
 @press_declinado_m <press_declinado weight=db notrail
 @remo_apoyo arms=ik elbow=1 knee=-1 weight=db
-scene floor 176 | line 123 78 162 46 8 | line 150 58 150 172 6 | line 125 173.5 175 173.5 5
+scene floor 176 | line 124 88 151 65 10 | line 138 80 138 172 6 | line 116 173.5 166 173.5 5
 start hip 100 82 | torso -40 | neck 15 | hand 150 107 | foot 86 170
 end hand 134 70
 @hiperextensiones arms=ik elbow=1 knee=-1
-scene floor 176 | line 60 98 160 98 8 | line 110 102 110 176 6 | line 90 173.5 130 173.5 5 | dot 60 80 6
-start hip 152 90 | torso 75 | neck 0 | hand 150 128 | foot 58 90 | toe 90
-end torso 0 | hand 196 99
+scene floor 176 | line 66 172 150 108 6 | line 122 130 122 176 6 | line 108 173.5 136 173.5 5 | dot 152 94 7 | dot 78 140 6 | line 72 150 98 174 6
+start hip 150 80 | torso 70 | neck 0 | hand 158 120 | foot 84 148 | toe 45
+end torso -45 | neck 5 | hand 182 56
 @buenos_dias arms=ik elbow=-1 knee=-1 weight=plate trail
 scene floor 176
 start hip 146 76 | torso -90 | hand 144 12 | foot 148 170
@@ -195,7 +204,7 @@ scene floor 176 | line 140 76 180 112 8 | line 166 104 166 172 6 | line 95 124 1
 start hip 120 120 | torso -80 | hand 177.6 104.1 | foot 152 170
 end hand 150 52
 @curl_predicador_m <curl_predicador weight=db
-@curl_predicador_maq <curl_predicador weight=none
+@curl_predicador_maq <curl_predicador weight=handle
 @curl_concentrado arms=fk elbow=1 knee=-1 weight=db
 scene floor 176 | line 70 134 140 134 8 | line 82 138 82 172 6 | line 128 138 128 172 6
 start hip 120 128 | torso -60 | neck 20 | hand 164 140 | foot 172 172
@@ -230,9 +239,9 @@ end hip 153 126 | hand 146 70
 scene floor 176 | line 104 40 108 124 8 | line 100 124 160 124 8 | line 130 128 130 172 6 | line 120 173.5 140 173.5 5 | line 150 100 186 100 8
 start hip 122 112 | torso -95 | hand 128 114 | foot 216.6 103.7 | toe -85
 end foot 158 156 | toe 15
-@puente_gluteo arms=ik elbow=1 knee=-1
+@puente_gluteo arms=ik elbow=-1 knee=-1
 scene floor 176
-start hip 150 163 | torso 180 | neck 10 | hand 142 172 | foot 190 170 | toe 0
+start hip 150 163 | torso 180 | neck 10 | hand 152 171 | foot 190 170 | toe 0
 end hip 150 128 | torso 151 | neck 25
 @patada_gluteo arms=ik elbow=1 knee=-1 legs=fk
 scene floor 176 | line 212 20 212 176 6
@@ -250,28 +259,31 @@ end foot 173.4 156 | toe 40
 scene floor 176 | line 180 -60 180 176 6
 start hip 138 118 | torso -78 | hand 164 46 | foot 92 170 | toe 180
 end hip 128 124 | torso -18 | neck 25 | hand 186 118
-@crunch_maq <crunch_polea
+@crunch_maq arms=fk elbow=1 knee=-1 weight=handle
+scene floor 176 | line 104 40 108 124 8 | line 100 124 160 124 8 | line 130 128 130 172 6 | line 120 173.5 140 173.5 5 | dot 178 156 6
+start hip 122 112 | torso -95 | hand 128 36 | foot 170 162 | toe 0
+end torso -40 | neck 15 | hand 178 82
 @elev_piernas_colgado arms=ik elbow=1 legs=fk knee=-1
 scene floor 176 | line 110 -60 190 -60 5
 start hip 150 64 | torso -90 | hand 152 -60 | foot 150 159 | toe 80
 end foot 244 62 | toe -10
-@rueda_abdominal arms=ik elbow=1 knee=-1 weight=db
+@rueda_abdominal arms=ik elbow=1 knee=-1 weight=plate
 scene floor 170
-start hip 105 118 | torso -20 | neck 15 | hand 165 158 | foot 60 166 | toe 180
-end hip 150 138 | torso -5 | neck 10 | hand 268 158
+start hip 105 118 | torso -20 | neck 15 | hand 165 147 | foot 60 166 | toe 180
+end hip 150 138 | torso -5 | neck 10 | hand 262 147
 @sit_up arms=fk elbow=1 knee=-1
 scene floor 176
 start hip 150 164 | torso 180 | hand 72 158 | foot 200 170 | toe 0
 end torso 245 | neck 10 | hand 112 96
 @remo_invertido arms=ik elbow=1 knee=-1
-scene floor 176 | line 140 90 140 176 5 | dot 140 90 5
-start hip 199.4 160.4 | torso 188 | hand 140 90 | hand2 140 90 | foot 292 171 | toe -70
-end hip 198 134 | torso 200
+scene floor 176 | line 135 -10 135 176 4 | line 135 70 150 70 4 | dot 150 70 5
+start hip 208 150 | torso 195 | neck 0 | hand 150 70 | hand2 150 70 | foot 296 170 | toe -70
+end hip 205 127 | torso 207
 @curl_nordico arms=fk elbow=1 knee=-1
 scene floor 176 | dot 84 160 6 | line 70 170 150 170 6
 start hip 132 117 | torso -88 | hand 150 70 | foot 84 166 | toe 180
 end hip 173.5 144.7 | torso -25 | neck 10 | hand 262 152
-@swing arms=fk elbow=1 knee=-1 weight=db
+@swing arms=fk elbow=1 knee=-1 weight=kb
 scene floor 176
 start hip 125 82 | torso -30 | neck 15 | hand 150 112 | foot 150 170
 end hip 148 76 | torso -90 | neck 0 | hand 212 16
@@ -288,4 +300,30 @@ end hand 144 64
 @gemelos_b <gemelos weight=plate elbow=-1
 start hand 153 6
 end hand 156.4 -13
+@fondos_maq arms=ik elbow=-1 knee=-1 weight=handle
+scene floor 176 | line 112 36 112 124 8 | line 110 124 170 124 8 | line 140 128 140 172 6 | line 130 173.5 150 173.5 5
+start hip 128 112 | torso -90 | hand 136 86 | foot 176 170
+end hand 131 114
+@dominadas_asistidas arms=ik elbow=1 knee=-1 sled=90
+scene floor 176 | line 110 -60 200 -60 5 | line 196 -60 196 176 5
+start hip 150 70 | torso -90 | hand 156 -58 | foot 112 118 | toe 180
+end hip 150 32 | foot 112 80
+@dominadas_cerradas <dominadas
+start hand 166 -60
+@jalon_estrecho arms=ik elbow=1 knee=-1 weight=handle cable=176,-90
+scene floor 176 | line 120 116 172 116 8 | line 146 120 146 176 6 | line 130 173.5 162 173.5 5 | dot 182 92 7 | line 176 -96 176 -84 6
+start hip 145 104 | torso -100 | neck 5 | hand 172 -22 | foot 196 170
+end hand 160 50
+@jalon_supino <jalon
+start hand 168 -22
+end hand 167 34
+@remo_pendlay arms=ik elbow=1 knee=-1 weight=plate trail
+scene floor 176
+start hip 112 96 | torso -10 | neck 15 | hand 172 150 | foot 140 170
+end hand 160 104
+@sentadilla_multi <sentadilla notrail
+scene floor 176 | line 146 -40 146 172 4
+start hip 150 76 | foot 160 170 | hand 146 12
+end hip 116 128 | hand 146 76
+@elev_frontales_disco <elev_frontales_b
 """

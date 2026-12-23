@@ -50,7 +50,7 @@ class ExerciseCatalogTest {
         for (m in moves) assertNotNull("Falta la animación «$m»", Moves.get(m))
         // Todas las animaciones las usa algún ejercicio.
         assertEquals(Moves.all.keys, moves)
-        assertTrue(moves.size in 85..100)
+        assertTrue(moves.size in 95..115)
     }
 
     @Test
