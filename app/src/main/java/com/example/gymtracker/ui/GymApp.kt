@@ -45,6 +45,8 @@ import com.example.gymtracker.ui.day.DayScreen
 import com.example.gymtracker.ui.day.DayViewModel
 import com.example.gymtracker.ui.history.HistoryScreen
 import com.example.gymtracker.ui.history.HistoryViewModel
+import com.example.gymtracker.ui.exercises.ExercisesScreen
+import com.example.gymtracker.ui.exercises.ExercisesViewModel
 import com.example.gymtracker.ui.progress.ProgressScreen
 import com.example.gymtracker.ui.progress.ProgressViewModel
 import com.example.gymtracker.ui.templates.TemplateEditorScreen
@@ -62,6 +64,7 @@ private object Routes {
     const val CALENDAR = "calendar?date={date}"
     const val TEMPLATES = "templates"
     const val TEMPLATE = "template/{id}?focus={focus}"
+    const val EXERCISES = "exercises"
     const val PROGRESS = "progress"
     const val HISTORY = "history?name={name}&gear={gear}"
 
@@ -99,7 +102,8 @@ private fun NavBackStackEntry.tabIndex(): Int? = when {
     route().startsWith("calendar") -> 0
     route().startsWith("day") -> 1
     route() == Routes.TEMPLATES -> 2
-    route() == Routes.PROGRESS -> 3
+    route() == Routes.EXERCISES -> 3
+    route() == Routes.PROGRESS -> 4
     else -> null
 }
 
@@ -156,6 +160,7 @@ fun GymApp(repo: GymRepository) {
         route == null || route.startsWith("calendar") -> Tab.CALENDAR
         route.startsWith("day") -> Tab.TODAY
         route == Routes.TEMPLATES || route == Routes.TEMPLATE -> Tab.TEMPLATES
+        route == Routes.EXERCISES -> Tab.EXERCISES
         route == Routes.PROGRESS -> Tab.PROGRESS
         else -> null // el historial va a pantalla completa
     }
@@ -180,6 +185,7 @@ fun GymApp(repo: GymRepository) {
                         Tab.TODAY -> if (tab == Tab.TODAY) backToToday.tryEmit(Tab.TODAY) else nav.goToTab(Routes.day())
                         // Desde dentro de una rutina sí vuelve a la lista.
                         Tab.TEMPLATES -> if (route != Routes.TEMPLATES) nav.goToTab(Routes.TEMPLATES)
+                        Tab.EXERCISES -> if (tab != Tab.EXERCISES) nav.goToTab(Routes.EXERCISES)
                         Tab.PROGRESS -> if (tab != Tab.PROGRESS) nav.goToTab(Routes.PROGRESS)
                     }
                 }
@@ -244,6 +250,10 @@ fun GymApp(repo: GymRepository) {
                 val focusName = args.getBoolean("focus")
                 val vm = viewModel { TemplateEditorViewModel(repo, id) }
                 TemplateEditorScreen(vm, focusName = focusName, onBack = { nav.popBackStack() }, onOpenHistory = openHistory)
+            }
+            composable(Routes.EXERCISES) {
+                val vm = viewModel { ExercisesViewModel(repo) }
+                ExercisesScreen(vm, onOpenHistory = openHistory)
             }
             composable(Routes.PROGRESS) {
                 val vm = viewModel { ProgressViewModel(repo) }

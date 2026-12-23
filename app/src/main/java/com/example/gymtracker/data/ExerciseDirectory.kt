@@ -78,3 +78,15 @@ fun filterDirectory(sections: List<DirectorySection>, query: String): List<Direc
         entries.takeIf { it.isNotEmpty() }?.let { section.copy(entries = it) }
     }
 }
+
+/**
+ * Los días en que se hizo un ejercicio, del más antiguo al más reciente. Si está en la lista, junta todas las formas
+ * de escribirlo (otros nombres, mayúsculas), igual que la pestaña Ejercicios.
+ */
+fun sessionsFor(name: String, gear: String, all: Map<String, List<Session>>): List<Session> {
+    val match = ExerciseCatalog.find(name, gear) ?: return all[exerciseKey(name, gear)].orEmpty()
+    return all.values
+        .filter { list -> list.firstOrNull()?.let { !it.isCardio && ExerciseCatalog.find(it.name, it.gear) == match } == true }
+        .flatten()
+        .sortedBy { it.date }
+}

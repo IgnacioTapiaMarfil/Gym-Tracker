@@ -63,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.gymtracker.data.ExerciseInfo
 import com.example.gymtracker.data.MuscleSelection
+import com.example.gymtracker.data.Session
 import com.example.gymtracker.data.muscleLabels
 import com.example.gymtracker.ui.components.GymIcons
 import com.example.gymtracker.ui.theme.Condensed
@@ -80,7 +81,14 @@ private val CompactHeight = 292.dp
  * propios (los de la lista ya traen sus músculos).
  */
 @Composable
-fun ExerciseInfoSheet(info: ExerciseInfo, onEditMuscles: (() -> Unit)?, onDismiss: () -> Unit) {
+fun ExerciseInfoSheet(
+    info: ExerciseInfo,
+    onEditMuscles: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    /** Los días en que se hizo, del más antiguo al más reciente. */
+    sessions: List<Session> = emptyList(),
+    onOpenHistory: (() -> Unit)? = null,
+) {
     val visible = remember { MutableTransitionState(false).apply { targetState = true } }
     var full by rememberSaveable { mutableStateOf(false) }
     val move = remember(info.move) { Moves.get(info.move) }
@@ -123,7 +131,7 @@ fun ExerciseInfoSheet(info: ExerciseInfo, onEditMuscles: (() -> Unit)?, onDismis
                     val progress = move?.let { rememberMoveProgress(it) } ?: 0f
                     Crossfade(full, label = "vista") { isFull ->
                         if (isFull) {
-                            FullView(info, move, progress, onEditMuscles, onCollapse = { full = false })
+                            FullView(info, move, progress, onEditMuscles, sessions, onOpenHistory, onCollapse = { full = false })
                         } else {
                             CompactView(info, move, progress, onEditMuscles, onExpand = { full = true })
                         }
@@ -268,7 +276,15 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun FullView(info: ExerciseInfo, move: Move?, progress: Float, onEditMuscles: (() -> Unit)?, onCollapse: () -> Unit) {
+private fun FullView(
+    info: ExerciseInfo,
+    move: Move?,
+    progress: Float,
+    onEditMuscles: (() -> Unit)?,
+    sessions: List<Session>,
+    onOpenHistory: (() -> Unit)?,
+    onCollapse: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -315,6 +331,7 @@ private fun FullView(info: ExerciseInfo, move: Move?, progress: Float, onEditMus
                     }
                 }
             }
+            if (sessions.isNotEmpty()) ExerciseStatsGrid(sessions, onOpenHistory, Modifier.fillMaxWidth())
         }
     }
 }

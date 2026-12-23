@@ -88,6 +88,7 @@ import com.example.gymtracker.data.matchSuggestions
 import com.example.gymtracker.data.MuscleSelection
 import com.example.gymtracker.data.exerciseInfo
 import com.example.gymtracker.data.exerciseKey
+import com.example.gymtracker.data.sessionsFor
 import com.example.gymtracker.ui.exercise.CatalogPicker
 import com.example.gymtracker.ui.exercise.ExerciseInfoSheet
 import com.example.gymtracker.ui.exercise.MuscleEditorDialog
@@ -212,10 +213,9 @@ fun ExerciseItem(
     onAddSet: () -> Unit,
     onEditNote: () -> Unit,
     onEdit: () -> Unit,
-    onHistory: () -> Unit,
+    /** "Ver ficha": la ficha en fuerza, el historial en cardio. */
+    onInfo: () -> Unit,
     onDelete: () -> Unit,
-    /** Abre la ficha del ejercicio (músculos y animación); null en cardio. */
-    onInfo: (() -> Unit)? = null,
 ) {
     val sets = exercise.sets
     Column(
@@ -247,30 +247,16 @@ fun ExerciseItem(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Se encoge un poco si el nombre es largo ("Peso muerto rumano").
-                    BasicText(
-                        exercise.name,
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = LocalTextStyle.current.merge(
-                            TextStyle(color = Gym.Text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 17.sp),
-                    )
-                    if (onInfo != null) {
-                        Box(
-                            Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(15.dp))
-                                .clickable(onClickLabel = "Ficha de ${exercise.name}", role = Role.Button, onClick = onInfo),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(GymIcons.Info, contentDescription = "Ficha de ${exercise.name}", tint = Gym.Faint, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
+                // Se encoge un poco si el nombre es largo ("Peso muerto rumano").
+                BasicText(
+                    exercise.name,
+                    style = LocalTextStyle.current.merge(
+                        TextStyle(color = Gym.Text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 17.sp),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         if (exercise.isCardio) "Cardio" else exercise.gear,
@@ -295,7 +281,7 @@ fun ExerciseItem(
             }
             RowMenu("Opciones de ${exercise.name}") { close ->
                 DropdownMenuItem(text = { Text("Editar ejercicio") }, onClick = { close(); onEdit() })
-                DropdownMenuItem(text = { Text("Ver historial") }, onClick = { close(); onHistory() })
+                DropdownMenuItem(text = { Text("Ver ficha") }, onClick = { close(); onInfo() })
                 DropdownMenuItem(
                     text = { Text("Eliminar ejercicio", color = Gym.Danger) },
                     onClick = { close(); onDelete() },
@@ -661,6 +647,7 @@ fun SheetExerciseList(
     var noteFor by remember { mutableStateOf<Exercise?>(null) }
     var minutesFor by remember { mutableStateOf<Exercise?>(null) }
     val customMuscles by vm.customMuscles.collectAsStateWithLifecycle()
+    val sessions by vm.sessions.collectAsStateWithLifecycle()
     var infoFor by remember { mutableStateOf<Exercise?>(null) }
     var musclesFor by remember { mutableStateOf<Exercise?>(null) }
 
@@ -745,9 +732,8 @@ fun SheetExerciseList(
                     onAddSet = { vm.addSet(ex.id) },
                     onEditNote = { noteFor = ex },
                     onEdit = { dialog = ExerciseDialogState.Edit(ex) },
-                    onHistory = { onOpenHistory(ex.name, ex.gear) },
+                    onInfo = { if (ex.isCardio) onOpenHistory(ex.name, ex.gear) else infoFor = ex },
                     onDelete = { toDelete = ex },
-                    onInfo = if (ex.isCardio) null else ({ infoFor = ex }),
                 )
             }
         }
@@ -784,6 +770,8 @@ fun SheetExerciseList(
             info = info,
             onEditMuscles = if (info.catalog == null) ({ musclesFor = ex }) else null,
             onDismiss = { infoFor = null },
+            sessions = sessionsFor(ex.name, ex.gear, sessions),
+            onOpenHistory = { infoFor = null; onOpenHistory(ex.name, ex.gear) },
         )
     }
 

@@ -79,4 +79,14 @@ class ExerciseDirectoryTest {
         assertEquals("hace 5 días", agoText(today.minusDays(5), today))
         assertEquals("23 oct", agoText(LocalDate.of(2026, 10, 23), today))
     }
+
+    @Test
+    fun sessionsForJoinsOtherNamesOfTheSameListExercise() {
+        val withAlias = days + day("2026-12-20", strength("Dips", set(10, 0.0), gear = "Peso corporal"))
+        val all = sessionsByExercise(withAlias)
+        assertEquals(2, sessionsFor("fondos", "Peso corporal", all).size)
+        assertEquals(1, sessionsFor("Mi remo", "Barra", all).size)
+        assertEquals(1, sessionsFor("Press banca", "Otro", all).size)
+        assertTrue(sessionsFor("Nada", "Barra", all).isEmpty())
+    }
 }

@@ -131,6 +131,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     CALENDAR("Calendario", GymIcons.Calendar),
     TODAY("Hoy", GymIcons.Today),
     TEMPLATES("Rutinas", GymIcons.Templates),
+    EXERCISES("Ejercicios", GymIcons.Dumbbell),
     PROGRESS("Progreso", GymIcons.Progress),
 }
 
@@ -160,8 +161,10 @@ fun GymBottomBar(current: Tab, onSelect: (Tab) -> Unit) {
                     Text(
                         tab.label,
                         color = color,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

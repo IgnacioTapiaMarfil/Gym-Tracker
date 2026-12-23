@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.gymtracker.data.Exercise
 import com.example.gymtracker.data.ExerciseSuggestion
 import com.example.gymtracker.data.GymRepository
+import com.example.gymtracker.data.Session
+import com.example.gymtracker.data.sessionsByExercise
 import com.example.gymtracker.data.PastNote
 import com.example.gymtracker.data.WorkSet
 import com.example.gymtracker.data.ExerciseCatalog
@@ -48,6 +50,11 @@ abstract class SheetEditorViewModel(protected val repo: GymRepository) : ViewMod
 
     /** Por [com.example.gymtracker.data.exerciseKey], los músculos marcados en ejercicios propios. */
     val customMuscles: StateFlow<Map<String, MuscleSelection>> = repo.observeCustomMuscles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Los días en que se hizo cada ejercicio, para las marcas de la ficha. */
+    val sessions: StateFlow<Map<String, List<Session>>> = repo.observeAllDays()
+        .map { sessionsByExercise(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setCustomMuscles(name: String, gear: String, muscles: MuscleSelection) {
