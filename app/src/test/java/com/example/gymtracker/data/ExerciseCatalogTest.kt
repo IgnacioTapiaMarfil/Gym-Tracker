@@ -45,12 +45,13 @@ class ExerciseCatalogTest {
     }
 
     @Test
-    fun animationsExistAndOnlyTheCommonOnesHaveOne() {
+    fun everyExerciseHasAnAnimationAndEveryAnimationIsUsed() {
         val moves = all.mapNotNull { it.move }.toSet()
         for (m in moves) assertNotNull("Falta la animación «$m»", Moves.get(m))
         // Todas las animaciones las usa algún ejercicio.
         assertEquals(Moves.all.keys, moves)
-        assertTrue(moves.size in 95..115)
+        for (e in all) assertNotNull("«${e.name}» (${e.gear}) sin animación", e.move)
+        assertTrue(moves.size in 130..150)
     }
 
     @Test
