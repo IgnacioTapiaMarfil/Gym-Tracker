@@ -51,7 +51,7 @@ class ExerciseCatalogTest {
         // Todas las animaciones las usa algún ejercicio.
         assertEquals(Moves.all.keys, moves)
         for (e in all) assertNotNull("«${e.name}» (${e.gear}) sin animación", e.move)
-        assertTrue(moves.size in 130..150)
+        assertTrue(moves.size in 140..160)
     }
 
     @Test

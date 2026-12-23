@@ -24,6 +24,8 @@ data class Pt(val x: Float, val y: Float) {
 
 private fun dir(deg: Float): Pt = (deg * PI.toFloat() / 180f).let { Pt(cos(it), sin(it)) }
 private fun angleOf(v: Pt): Float = atan2(v.y, v.x) * 180f / PI.toFloat()
+private fun dist(a: Pt, b: Pt): Float = hypot(a.x - b.x, a.y - b.y)
+private fun unit(v: Pt): Pt = hypot(v.x, v.y).let { l -> if (l == 0f) Pt(1f, 0f) else Pt(v.x / l, v.y / l) }
 private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 private fun lerp(a: Pt, b: Pt, t: Float) = Pt(lerp(a.x, b.x, t), lerp(a.y, b.y, t))
 
@@ -36,12 +38,21 @@ private fun angleLerp(a: Float, b: Float, t: Float): Float {
 /** Colores del muñeco y del decorado (ARGB). */
 object MoveColors {
     const val FIG = 0xFFC9D4E6
-    const val FAR = 0xFF66758F
-    const val BENCH = 0xFF3A4865
-    const val PLATE = 0xFF56688A
+    const val FAR = 0xFF8592AD
+    /** Estructura de bancos y máquinas. */
+    const val BENCH = 0xFF34425E
+    /** Piezas que se mueven: palancas, guías. */
+    const val FRAME2 = 0xFF4A5A7E
+    /** Acolchados. */
+    const val PAD = 0xFF4B5A7C
+    /** Pesos y agarres. */
+    const val PLATE = 0xFF5F7DBF
     const val CARD = 0xFF1F2A40
     const val FLOOR = 0xFF33415C
-    const val CABLE = 0xFF7F8DA6
+    const val CABLE = 0xFFA9B5CC
+    const val STACK = 0xFF28334B
+    const val STACK_EDGE = 0xFF6A7CA3
+    const val ROPE = 0xFFC9A46A
 }
 
 sealed interface MoveShape {
@@ -195,30 +206,160 @@ class Move internal constructor(
         fun dot(c: Pt, r: Float, color: Long) = out.add(MoveShape.Dot(c, r, color))
         fun ring(c: Pt, r: Float, w: Float, color: Long) = out.add(MoveShape.Ring(c, r, w, color))
 
+        val bar = weight == "fbar"
+        val toFoot = header["cableto"] == "foot"
+        // Punto del que tira el cable o la palanca: la mano, el centro de la barra o el tobillo
+        fun pullAt(handN: Pt, handF: Pt, foot: Pt) = if (toFoot) foot else if (bar) lerp(handN, handF, 0.5f) else handN
+        val pull = pullAt(armN[2], armF[2], legN[2])
+        val anchor = header["cable"]?.split(',')?.map { it.toFloat() }?.let { Pt(it[0], it[1]) }
+        val farAnchor = anchor?.let { Pt(2 * hip.x - it.x, it.y) }
+        val twoCables = front && !bar && !toFoot
+        // Las placas suben lo que se alarga el cable desde la postura en que está más corto
+        val towerLift = anchor?.let {
+            val dA = dist(it, pullAt(a.handN, a.handF, a.footN))
+            val dB = dist(it, pullAt(b.handN, b.handF, b.footN))
+            max(0f, (dist(it, pull) - min(dA, dB)) * 0.5f)
+        } ?: 0f
+        val lv = num("lift", 16f)
+        val stackLift = if (lv >= 0) t * lv else (1 - t) * -lv
+
+        fun pulley(c: Pt) {
+            ring(c, 4.5f, 2f, MoveColors.STACK_EDGE)
+            dot(c, 1.5f, MoveColors.STACK_EDGE)
+        }
+        // Pila de placas entre dos guías; las tres de arriba suben. Devuelve dónde sale el cable.
+        fun plates(cx: Float, fl: Float, n: Int, top: Float, liftWanted: Float): Pt {
+            val lift = liftWanted.coerceIn(0f, max(0f, fl - top - n * 6 - 22))
+            line(Pt(cx - 6, top + 12), Pt(cx - 6, fl - 2), 1.5f, MoveColors.FRAME2)
+            line(Pt(cx + 6, top + 12), Pt(cx + 6, fl - 2), 1.5f, MoveColors.FRAME2)
+            var y = fl
+            for (i in 0 until n) {
+                y = fl - 4 - i * 6 - if (i >= n - 3) lift else 0f
+                line(Pt(cx - 8, y), Pt(cx + 8, y), 5.5f, MoveColors.STACK_EDGE)
+                line(Pt(cx - 8, y), Pt(cx + 8, y), 3.4f, MoveColors.STACK)
+            }
+            return Pt(cx, y - 3)
+        }
+        // Torre de polea: columna en c y la pila al lado (side = 1 a la derecha, -1 a la izquierda)
+        fun tower(c: Float, top: Float, fl: Float, side: Float): Pt {
+            val o = c + side * 36
+            val s = c + side * 18
+            line(Pt(c, top), Pt(c, fl), 6f, MoveColors.BENCH)
+            line(Pt(o, top), Pt(o, fl), 6f, MoveColors.BENCH)
+            line(Pt(c - side * 3, top), Pt(o + side * 3, top), 6f, MoveColors.BENCH)
+            val outP = plates(s, fl, 7, top, towerLift)
+            line(outP, Pt(s, top + 8), 1.6f, MoveColors.CABLE)
+            line(Pt(s, top + 8), Pt(c, top + 8), 1.6f, MoveColors.CABLE)
+            pulley(Pt(s, top + 8))
+            pulley(Pt(c, top + 8))
+            return Pt(c, top + 8)
+        }
+
         for (item in scene) {
             val v = item.drop(1).map { it.toFloat() }
             when (item[0]) {
                 "floor" -> out.add(MoveShape.Floor(v[0]))
                 "line" -> line(Pt(v[0], v[1]), Pt(v[2], v[3]), v[4], MoveColors.BENCH)
                 "dot" -> dot(Pt(v[0], v[1]), v[2], MoveColors.BENCH)
+                // Acolchado (asiento, respaldo, banco)
+                "pad" -> line(Pt(v[0], v[1]), Pt(v[2], v[3]), v[4], MoveColors.PAD)
+                "wire" -> line(Pt(v[0], v[1]), Pt(v[2], v[3]), 1.6f, MoveColors.CABLE)
+                "pulley" -> pulley(Pt(v[0], v[1]))
+                "tower" -> {
+                    val top = tower(v[0], v[1], v[2], v[3])
+                    if (anchor != null && abs(anchor.x - v[0]) < 20) line(top, anchor, 1.6f, MoveColors.CABLE)
+                    if (twoCables && farAnchor != null) {
+                        val c2 = 2 * hip.x - v[0]
+                        val top2 = tower(c2, v[1], v[2], -v[3])
+                        if (abs(farAnchor.x - c2) < 20) line(top2, farAnchor, 1.6f, MoveColors.CABLE)
+                    }
+                }
+                // Pila de una máquina: x izquierda, suelo, placas, techo; con link=hand|foot el cable va a la mano o al tobillo
+                "stack" -> {
+                    val x = v[0]
+                    val fl = v[1]
+                    val top = v[3]
+                    val cx = x + 12
+                    line(Pt(x, top), Pt(x, fl), 5f, MoveColors.BENCH)
+                    line(Pt(x + 24, top), Pt(x + 24, fl), 5f, MoveColors.BENCH)
+                    line(Pt(x - 2, top), Pt(x + 26, top), 5f, MoveColors.BENCH)
+                    val outP = plates(cx, fl, v[2].toInt(), top, stackLift)
+                    val p = Pt(cx, top + 7)
+                    line(outP, p, 1.6f, MoveColors.CABLE)
+                    pulley(p)
+                    when (header["link"]) {
+                        "hand" -> line(p, pull, 1.6f, MoveColors.CABLE)
+                        "foot" -> line(p, legN[2], 1.6f, MoveColors.CABLE)
+                    }
+                }
+                // Multipower: dos guías verticales
+                "smith" -> {
+                    val x = v[0]
+                    line(Pt(x - 5, v[1]), Pt(x - 5, v[2]), 3f, MoveColors.FRAME2)
+                    line(Pt(x + 5, v[1]), Pt(x + 5, v[2]), 3f, MoveColors.FRAME2)
+                    line(Pt(x - 12, v[1]), Pt(x + 12, v[1]), 6f, MoveColors.BENCH)
+                    line(Pt(x - 14, v[2] - 2), Pt(x + 14, v[2] - 2), 6f, MoveColors.BENCH)
+                }
+                // Palanca: gira en (px,py) siguiendo la mano (o el tobillo con un 1 al final) con un disco al otro lado
+                "lever" -> {
+                    val p = Pt(v[0], v[1])
+                    val tg = if (v.getOrNull(4) == 1f) legN[2] else pull
+                    val u = unit(p - tg)
+                    val e = p + u * v[2]
+                    line(tg, p, 6f, MoveColors.FRAME2)
+                    line(p, e, 6f, MoveColors.FRAME2)
+                    if (v[3] > 0) {
+                        ring(e + u * 2f, v[3], 6f, MoveColors.PLATE)
+                        dot(e + u * 2f, 3f, MoveColors.STACK_EDGE)
+                    }
+                    dot(p, 5.5f, MoveColors.PAD)
+                    dot(p, 2f, MoveColors.BENCH)
+                }
             }
         }
-        header["cable"]?.let { spec ->
-            val (x, y) = spec.split(',').map { it.toFloat() }
-            val anchor = Pt(x, y)
-            val farAnchor = Pt(2 * hip.x - x, y)
-            val bar = weight == "fbar"
-            line(anchor, if (bar) lerp(armN[2], armF[2], 0.5f) else armN[2], 1.6f, MoveColors.CABLE)
-            if (front && !bar) line(farAnchor, armF[2], 1.6f, MoveColors.CABLE)
-            ring(anchor, 5f, 2.5f, MoveColors.PLATE)
-            if (front && !bar) ring(farAnchor, 5f, 2.5f, MoveColors.PLATE)
+        header["landmine"]?.let { spec ->
+            val an = spec.split(',').map { it.toFloat() }.let { Pt(it[0], it[1]) }
+            val u = unit(pull - an)
+            dot(an, 6f, MoveColors.BENCH)
+            line(an, pull + u * 22f, 4.5f, MoveColors.PLATE)
+            ring(pull + u * 14f, 17f, 6f, MoveColors.PLATE)
+        }
+        var rope: (() -> Unit)? = null
+        if (anchor != null && farAnchor != null) {
+            var to = pull
+            if (weight == "rope") {
+                val mid = if (twoCables) lerp(armN[2], armF[2], 0.5f) else armN[2]
+                val knot = mid + unit(anchor - mid) * (if (twoCables) 18f else 12f)
+                to = knot
+                rope = {
+                    line(knot, armN[2], 4f, MoveColors.ROPE)
+                    dot(armN[2] + unit(armN[2] - knot) * 5f, 3.5f, MoveColors.ROPE)
+                    if (front) {
+                        line(knot, armF[2], 4f, MoveColors.ROPE)
+                        dot(armF[2] + unit(armF[2] - knot) * 5f, 3.5f, MoveColors.ROPE)
+                    }
+                    dot(knot, 3f, MoveColors.ROPE)
+                }
+            }
+            line(anchor, to, 1.6f, MoveColors.CABLE)
+            if (twoCables && weight != "rope") line(farAnchor, armF[2], 1.6f, MoveColors.CABLE)
+            pulley(anchor)
+            if (twoCables && weight != "rope") pulley(farAnchor)
+            if (toFoot) ring(legN[2], 5f, 3f, MoveColors.PLATE)
+        }
+        // Lastre colgado del cinturón
+        if (header["belt"] == "true") {
+            line(hip, hip + Pt(4f, 22f), 1.6f, MoveColors.CABLE)
+            ring(hip + Pt(5f, 33f), 11f, 6f, MoveColors.PLATE)
+            dot(hip + Pt(5f, 33f), 3f, MoveColors.STACK_EDGE)
         }
         if (withTrail && header["trail"] == "true") {
             line(handAt(0f), handAt(1f), 1.5f, MoveColors.CABLE, dashed = true)
         }
         if (weight == "plate") {
             ring(armN[2], 23f, 7f, MoveColors.PLATE)
-            dot(armN[2], 4f, MoveColors.PLATE)
+            ring(armN[2], 13f, 2f, MoveColors.STACK)
+            dot(armN[2], 4.5f, MoveColors.STACK_EDGE)
         }
 
         fun leg(points: List<Pt>, toe: Float, color: Long, w: FloatArray) {
@@ -287,14 +428,29 @@ class Move internal constructor(
             line(n, hip, 22f, MoveColors.FIG)
         }
         dot(head, HEAD_R, MoveColors.FIG)
+        // Almohadillas sobre los hombros unidas a la guía en x = yoke
+        header["yoke"]?.toFloatOrNull()?.let { rail ->
+            val y = n.y - 3
+            line(Pt(n.x + 14, y), Pt(rail, y), 6f, MoveColors.BENCH)
+            line(Pt(n.x - 11, y), Pt(n.x + 15, y), 9f, MoveColors.PAD)
+        }
         if (!front) {
             header["sled"]?.toFloatOrNull()?.let { push ->
                 val c = legN[2] + dir(toeN) * 9f + dir(push) * 7f
-                line(c + dir(toeN) * -26f, c + dir(toeN) * 26f, 7f, MoveColors.PLATE)
+                line(c + dir(toeN) * -26f, c + dir(toeN) * 26f, 7f, MoveColors.FRAME2)
+                if (header["sledplates"] == "true") {
+                    val pc = c + dir(push) * 14f
+                    ring(pc, 15f, 6f, MoveColors.PLATE)
+                    dot(pc, 3f, MoveColors.STACK_EDGE)
+                }
             }
             leg(legN, toeN, MoveColors.FIG, nearLegW)
         }
-        header["pad"]?.toFloatOrNull()?.let { side -> dot(legN[2] + dir(toeN) * (8f * side), 6.5f, MoveColors.PLATE) }
+        header["pad"]?.toFloatOrNull()?.let { side ->
+            val pc = legN[2] + dir(toeN) * (8f * side)
+            dot(pc, 7f, MoveColors.PAD)
+            dot(pc, 2.2f, MoveColors.BENCH)
+        }
         if (weight == "fbar") {
             val u = dir(angleOf(armN[2] - armF[2]))
             line(armF[2] + u * -14f, armN[2] + u * 14f, 4f, MoveColors.PLATE)
@@ -305,6 +461,7 @@ class Move internal constructor(
         }
         handWeight(armN, MoveColors.PLATE)
         arm(armN)
+        rope?.invoke()
         return out
     }
 
