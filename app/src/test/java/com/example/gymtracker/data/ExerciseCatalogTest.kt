@@ -40,7 +40,7 @@ class ExerciseCatalogTest {
         assertEquals("Aperturas", ExerciseCatalog.find("Contractor", "Máquina")?.name)
         // El material cuenta: "Press de hombro" con mancuernas y en máquina son dos.
         assertEquals("press_hombro_m", ExerciseCatalog.find("Press de hombro", "Mancuernas")?.move)
-        assertNull(ExerciseCatalog.find("Press de hombro", "Máquina")?.move)
+        assertEquals("press_hombro_maq", ExerciseCatalog.find("Press de hombro", "Máquina")?.move)
         assertNull(ExerciseCatalog.find("Mi ejercicio raro", "Otro"))
     }
 
@@ -50,7 +50,7 @@ class ExerciseCatalogTest {
         for (m in moves) assertNotNull("Falta la animación «$m»", Moves.get(m))
         // Todas las animaciones las usa algún ejercicio.
         assertEquals(Moves.all.keys, moves)
-        assertTrue(moves.size in 30..40)
+        assertTrue(moves.size in 85..100)
     }
 
     @Test

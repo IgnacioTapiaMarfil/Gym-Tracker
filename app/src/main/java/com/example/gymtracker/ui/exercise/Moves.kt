@@ -60,6 +60,7 @@ data class MoveBounds(val left: Float, val top: Float, val width: Float, val hei
 private const val FOOT = 19f
 private const val HEAD_D = 22f
 private const val HEAD_R = 11.5f
+private val FAR_SHIFT = Pt(6f, -2f)
 
 /** Una postura tal como se escribe: cada campo es una lista de números. */
 private typealias RawPose = Map<String, List<Float>>
@@ -81,6 +82,7 @@ class Move internal constructor(
     private val weight = header["weight"] ?: "none"
     private val armsFk = header["arms"] == "fk"
     private val legsFk = header["legs"] == "fk"
+    private val ownFarLeg = front || "foot2" in start || "foot2" in end
 
     /** Sin movimiento (la plancha): solo una postura. */
     val isStatic: Boolean = header["static"] == "true"
@@ -180,7 +182,9 @@ class Move internal constructor(
         val armN = limb({ it.shN }, { it.handN }, { it.eN }, upper, fore, armsFk)
         val armF = limb({ it.shF }, { it.handF }, { it.eF }, upper, fore, armsFk)
         val legN = limb({ it.hipN }, { it.footN }, { it.kN }, thigh, shin, legsFk)
-        val legF = limb({ it.hipF }, { it.footF }, { it.kF }, thigh, shin, legsFk)
+        // Sin foot2, la pierna de atrás es la misma que la de delante, un poco desplazada
+        val legF = if (ownFarLeg) limb({ it.hipF }, { it.footF }, { it.kF }, thigh, shin, legsFk)
+        else legN.map { it + FAR_SHIFT }
         val toeN = angleLerp(a.toeN, b.toeN, t)
         val toeF = angleLerp(a.toeF, b.toeF, t)
         val n = cur.neckBase
